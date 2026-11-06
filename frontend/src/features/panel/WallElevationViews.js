@@ -131,6 +131,22 @@ export function drawWholeModelElevation(canvas, viewData, options = {}) {
             ctx.lineWidth = 1.25;
             ctx.strokeRect(ox, oy, ow, oh);
         });
+
+        (face.layerJoints || []).forEach((jointV) => {
+            const jy = toY(jointV);
+            ctx.beginPath();
+            ctx.strokeStyle = dark ? '#94a3b8' : '#64748b';
+            ctx.lineWidth = 3;
+            ctx.moveTo(x, jy);
+            ctx.lineTo(x + w, jy);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 1.75;
+            ctx.moveTo(x, jy);
+            ctx.lineTo(x + w, jy);
+            ctx.stroke();
+        });
     });
 
     ctx.strokeStyle = muted;

@@ -3,6 +3,7 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from django.contrib.postgres.fields import ArrayField
 from .role_utils import ROLE_CHOICES, ROLE_DRAFTER
+from .wall_height_layers import refresh_wall_height_layers
 from .constants import (
     WALL_APPLICATION_TYPES, ROOM_FLOOR_TYPES, ROOM_FLOOR_THICKNESS_CHOICES,
     DOOR_TYPES, DOOR_CONFIGURATIONS, DOOR_SIDES, DOOR_SWING_DIRECTIONS,
@@ -460,8 +461,20 @@ class Wall(models.Model):
         blank=True,
         help_text="Horizontal extension for Cut L joint type in mm (defaults based on wall thickness if not specified)"
     )
+    height_layers = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Heights in mm from the bottom (layer 1) upward. Empty means one layer equal to the wall height. The last value is the remainder."
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        try:
+            self.height_layers = refresh_wall_height_layers(self.height, self.height_layers or [])
+        except ValueError:
+            pass
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Wall {self.id} in Project {self.project.name}"

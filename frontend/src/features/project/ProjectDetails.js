@@ -34,6 +34,13 @@ import {
     nearestValidSideLengths,
     planCustomSidePanelsForWall,
 } from '../panel/sidePanelLayout';
+import {
+    heightLayersForSave,
+    heightLayersOverflowMessage,
+    heightLayersSaveError,
+    resizeHeightLayers,
+    resolveWallLayerHeights,
+} from '../panel/wallHeightLayers';
 
 import { 
     FaPencilAlt, 
@@ -4002,6 +4009,84 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                     : 'Enter a base elevation to set it on every selected wall.'}
                                             </p>
                                         )}
+                                        {editedWall && (() => {
+                                            const storedLayers = Array.isArray(editedWall.height_layers) ? editedWall.height_layers : [];
+                                            const layerCount = storedLayers.length >= 2 ? storedLayers.length : 1;
+                                            const totalHeight = Number(editedWall?.height) || 0;
+                                            const resolvedLayers = resolveWallLayerHeights(totalHeight, storedLayers);
+                                            const overflow = heightLayersOverflowMessage(totalHeight, storedLayers);
+                                            const setLayerHeight = (index, raw) => {
+                                                const next = storedLayers.length >= 2 ? [...storedLayers] : resizeHeightLayers(storedLayers, layerCount);
+                                                while (next.length < layerCount) next.push(null);
+                                                if (raw === '') next[index] = null;
+                                                else {
+                                                    const parsed = parseFloat(raw);
+                                                    next[index] = Number.isFinite(parsed) ? parsed : null;
+                                                }
+                                                next[layerCount - 1] = null;
+                                                setEditedWall({ ...editedWall, height_layers: next });
+                                            };
+                                            return (
+                                                <div className="mt-2">
+                                                    <label className="block max-w-[8rem]">
+                                                        <span className="form-label">Height layers</span>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            max="8"
+                                                            step="1"
+                                                            value={layerCount}
+                                                            onChange={(e) => {
+                                                                const nextCount = Math.max(1, Math.min(8, parseInt(e.target.value, 10) || 1));
+                                                                setEditedWall({
+                                                                    ...editedWall,
+                                                                    height_layers: resizeHeightLayers(storedLayers, nextCount),
+                                                                });
+                                                            }}
+                                                            className="form-control"
+                                                        />
+                                                    </label>
+                                                    <p className="form-hint mt-1">
+                                                        Layer 1 is the bottom. Enter a height for each layer except the top one. The top layer is the wall height minus those layers. An aluminium line sits on each face where two layers meet.
+                                                    </p>
+                                                    {editedWall?.fill_gap_mode && layerCount > 1 && (
+                                                        <p className="form-hint">Gap-fill uses one height. Turn gap-fill off to use these layers.</p>
+                                                    )}
+                                                    {layerCount > 1 && (
+                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2 gap-y-1.5 mt-1.5">
+                                                            {Array.from({ length: layerCount - 1 }, (_, index) => (
+                                                                <label key={`layer-${index}`} className="block min-w-0">
+                                                                    <span className="form-label">
+                                                                        {index === 0 ? 'Layer 1, bottom (mm)' : `Layer ${index + 1} (mm)`}
+                                                                    </span>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="1"
+                                                                        step="10"
+                                                                        value={storedLayers[index] ?? ''}
+                                                                        onChange={(e) => setLayerHeight(index, e.target.value)}
+                                                                        className="form-control"
+                                                                    />
+                                                                </label>
+                                                            ))}
+                                                            <label className="block min-w-0">
+                                                                <span className="form-label">Layer {layerCount}, top (mm)</span>
+                                                                <input
+                                                                    type="number"
+                                                                    readOnly
+                                                                    value={resolvedLayers ? resolvedLayers[resolvedLayers.length - 1] : ''}
+                                                                    placeholder="Auto"
+                                                                    className="form-control bg-gray-100 cursor-not-allowed"
+                                                                />
+                                                            </label>
+                                                        </div>
+                                                    )}
+                                                    {overflow && (
+                                                        <p className="mt-1 text-xs text-red-600 font-medium">{overflow}</p>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
 
                                     {/* Face Finishes Section */}
@@ -4314,6 +4399,11 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                     window.alert(explainSidePanelPlan(editedWall, sidePanelPlan));
                                                     return;
                                                 }
+                                                const layerError = heightLayersSaveError(editedWall, [{ height: editedWall?.height }]);
+                                                if (layerError) {
+                                                    window.alert(layerError);
+                                                    return;
+                                                }
                                                 if (projectDetails.selectedWallsForEdit.length > 0) {
                                                     // Multi-wall editing: apply changes to all selected walls
                                                     const propertiesToUpdate = {
@@ -4324,6 +4414,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                         inner_face_thickness: editedWall?.inner_face_thickness,
                                                         outer_face_material: editedWall?.outer_face_material,
                                                         outer_face_thickness: editedWall?.outer_face_thickness,
+                                                        height_layers: heightLayersForSave(editedWall, editedWall?.height),
                                                     };
                                                     if (baseElevationTouched) {
                                                         propertiesToUpdate.base_elevation_mm = Number.isFinite(Number(editedWall?.base_elevation_mm))
@@ -4352,6 +4443,9 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                     // 1. Find which endpoints changed
                                                     const original = projectDetails.walls.find(w => w.id === projectDetails.selectedWall);
                                                     const edited = editedWall ? { ...editedWall } : editedWall;
+                                                    if (edited) {
+                                                        edited.height_layers = heightLayersForSave(edited, edited.height);
+                                                    }
                                                     if (edited && edited.side_panel_length != null && edited.side_panel_length !== '') {
                                                         edited.side_panel_length = Math.round(Number(edited.side_panel_length));
                                                     }

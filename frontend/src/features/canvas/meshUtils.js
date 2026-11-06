@@ -21,6 +21,11 @@ import { resolveWallBaseElevationMm } from '../project/projectUtils';
 import { cutLRebateFacesPositiveZ, getWallInteriorNormalModel } from './wallInteriorSide';
 import { buildIntersectionsFromJoints } from '../panel/wallPanelCalculationUtils';
 import {
+  resolveWallLayerHeights,
+  WALL_LAYER_JOINT_FACE_MM,
+  WALL_LAYER_JOINT_PROUD_MM,
+} from '../panel/wallHeightLayers';
+import {
   buildWallOffsetOptions,
   calculateOffsetPoints,
   getRoomsLinkedToWall,
@@ -408,6 +413,75 @@ function compute45MiterLocalXs({
     xOuter: atStart ? jointLocalX + inset : jointLocalX - inset,
     xInner: jointLocalX
   };
+}
+
+function spansClearOfOpenings(length, cutouts, y) {
+  const gaps = [];
+  (cutouts || []).forEach((cutout) => {
+    let y0 = null;
+    let y1 = null;
+    if (cutout.doorInfo) {
+      y0 = cutout.floorThickness;
+      y1 = cutout.floorThickness + cutout.height;
+    } else if (cutout.windowInfo) {
+      y0 = cutout.bottomY;
+      y1 = cutout.topY;
+    }
+    if (y0 == null || !(y > y0 + 1e-4 && y < y1 - 1e-4)) return;
+    const start = Math.max(0, Math.min(cutout.start, cutout.end));
+    const end = Math.min(length, Math.max(cutout.start, cutout.end));
+    if (end > start) gaps.push([start, end]);
+  });
+  gaps.sort((a, b) => a[0] - b[0]);
+  const spans = [];
+  let cursor = 0;
+  gaps.forEach(([start, end]) => {
+    if (start > cursor + 0.002) spans.push([cursor, start]);
+    cursor = Math.max(cursor, end);
+  });
+  if (cursor < length - 0.002) spans.push([cursor, length]);
+  return spans;
+}
+
+/**
+ * Aluminium cover centered on each layer joint, on both faces.
+ * Local space matches the extruded wall: X along the wall, Y up, Z through the thickness.
+ */
+function addWallLayerAluminiumLines(instance, wallMesh, spec) {
+  const heights = resolveWallLayerHeights(spec.totalHeightMm, spec.heightLayers);
+  if (!heights || heights.length < 2 || !(spec.wallLength > 0.01) || !(spec.wallThickness > 0.001)) return;
+
+  const scale = instance.scalingFactor || 0.01;
+  const THREE = instance.THREE;
+  const lineH = WALL_LAYER_JOINT_FACE_MM * scale;
+  const lineT = WALL_LAYER_JOINT_PROUD_MM * scale;
+  const material = makeStdMaterial(THREE, THREE_CONFIG.MATERIALS.DOOR_ALUMINUM || {});
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -2;
+  material.polygonOffsetUnits = -2;
+
+  let bottomMm = 0;
+  for (let i = 0; i < heights.length - 1; i += 1) {
+    bottomMm += heights[i];
+    const y = bottomMm * scale;
+    const spans = spansClearOfOpenings(spec.wallLength, spec.cutouts, y);
+    spans.forEach(([start, end]) => {
+      const width = end - start;
+      if (width < lineT) return;
+      const geometry = new THREE.BoxGeometry(width, lineH, lineT);
+      const gap = 0.5 * scale;
+      const faceZ = [-(lineT / 2) - gap, spec.wallThickness + (lineT / 2) + gap];
+      faceZ.forEach((z) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set((start + end) / 2, y, z);
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        mesh.renderOrder = 4;
+        mesh.userData.isWallLayerJoint = true;
+        wallMesh.add(mesh);
+      });
+    });
+  }
 }
 
 export function createWallMesh(instance, wall) {
@@ -1894,6 +1968,16 @@ export function createWallMesh(instance, wall) {
         interiorNormal,
         { x: finalNormX, y: finalNormZ }
       ),
+    });
+  }
+
+  if (!fill_gap_mode) {
+    addWallLayerAluminiumLines(instance, wallMesh, {
+      wallLength: finalWallLength,
+      wallThickness,
+      totalHeightMm: height,
+      heightLayers: wall.height_layers,
+      cutouts: allCutouts,
     });
   }
 

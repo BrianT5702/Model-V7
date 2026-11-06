@@ -885,7 +885,7 @@ getModelBounds() {
 
           if (object.userData?.isWall) {
             object.traverse((child) => {
-              if (child === object || !child.userData?.isCutLDetail) return;
+              if (child === object || !(child.userData?.isCutLDetail || child.userData?.isWallLayerJoint)) return;
               if (child.geometry) child.geometry.dispose();
               if (child.material) disposeMaterialSafe(child.material);
             });

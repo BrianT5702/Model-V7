@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from .wall_height_layers import refresh_wall_height_layers
 from .models import (
     Project,
     ProjectFolder,
@@ -80,6 +81,7 @@ class WallSerializer(serializers.ModelSerializer):
             'fill_gap_mode', 'gap_fill_height', 'gap_base_position',
             'side_panel_length', 'side_panel_end',
             'ceiling_joint_type', 'ceiling_cut_l_horizontal_extension',
+            'height_layers',
             'rooms', 'windows'
         ]
 
@@ -109,7 +111,20 @@ class WallSerializer(serializers.ModelSerializer):
         if value is not None and value <= 0:
             raise serializers.ValidationError("Side panel length must be greater than 0")
         return value
-    
+
+    def validate(self, attrs):
+        height = attrs.get('height', getattr(self.instance, 'height', None) if self.instance else None)
+        touches_layers = 'height_layers' in attrs or (
+            self.instance is not None and 'height' in attrs and self.instance.height_layers
+        )
+        if touches_layers:
+            raw = attrs['height_layers'] if 'height_layers' in attrs else self.instance.height_layers
+            try:
+                attrs['height_layers'] = refresh_wall_height_layers(height, raw or [])
+            except ValueError as exc:
+                raise serializers.ValidationError({'height_layers': str(exc)})
+        return attrs
+
     def update(self, instance, validated_data):
         """Override update to apply AA11 wall height adjustment"""
         from .services import CeilingService

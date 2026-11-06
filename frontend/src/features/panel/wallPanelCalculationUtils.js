@@ -1,5 +1,6 @@
 import PanelCalculator from './PanelCalculator';
 import { wallEndToPanelSide } from './sidePanelLayout';
+import { wallPanelBandHeights } from './wallHeightLayers';
 
 /** Fingerprint walls + joints so we can detect stale material counts. */
 export function getWallCalculationFingerprint(walls = [], intersections = []) {
@@ -20,6 +21,7 @@ export function getWallCalculationFingerprint(walls = [], intersections = []) {
             wall.outer_face_thickness,
             wall.side_panel_length ?? '',
             wall.side_panel_end ?? '',
+            Array.isArray(wall.height_layers) ? wall.height_layers.join(',') : '',
         ].join(':'))
         .sort()
         .join('|');
@@ -339,42 +341,48 @@ export function calculateProjectWallPanels(walls = [], intersections = [], wallO
             length: wall.side_panel_length,
         } : null;
 
-        const panels = calculator.calculatePanels(
-            wallLength,
-            wall.thickness,
-            jointType,
-            heightForCalc,
-            faceInfo,
-            cutSlashes,
-            sidePanelPreference
-        );
+        const bands = wallPanelBandHeights(wall, heightForCalc);
+        bands.forEach((bandHeight, bandIndex) => {
+            const panels = calculator.calculatePanels(
+                wallLength,
+                wall.thickness,
+                jointType,
+                bandHeight,
+                faceInfo,
+                cutSlashes,
+                sidePanelPreference
+            );
 
-        if (!panels || !Array.isArray(panels)) return;
+            if (!panels || !Array.isArray(panels)) return;
 
-        wallPanelsMap[wall.id] = orderWallPanelsLikeCanvas(panels);
-
-        panels.forEach((panel) => {
-            if (!panel || typeof panel.width !== 'number') return;
-
-            let panelType = panel.type;
-            if (panelType === 'leftover' && panel.width < 200 && !panel.isLeftover) {
-                panelType = 'side';
+            if (bandIndex === 0) {
+                wallPanelsMap[wall.id] = orderWallPanelsLikeCanvas(panels);
             }
 
-            allPanels.push({
-                ...panel,
-                type: panelType,
-                length: heightForCalc,
-                application: wall.application_type || 'standard',
-                wallId: wall.id,
-                thickness: wall.thickness,
-                wallLength,
-                wallStart: `(${Math.round(wall.start_x)}, ${Math.round(wall.start_y)})`,
-                wallEnd: `(${Math.round(wall.end_x)}, ${Math.round(wall.end_y)})`,
-                inner_face_material: wall.inner_face_material || 'PPGI',
-                inner_face_thickness: wall.inner_face_thickness ?? 0.5,
-                outer_face_material: wall.outer_face_material || 'PPGI',
-                outer_face_thickness: wall.outer_face_thickness ?? 0.5,
+            panels.forEach((panel) => {
+                if (!panel || typeof panel.width !== 'number') return;
+
+                let panelType = panel.type;
+                if (panelType === 'leftover' && panel.width < 200 && !panel.isLeftover) {
+                    panelType = 'side';
+                }
+
+                allPanels.push({
+                    ...panel,
+                    type: panelType,
+                    length: bandHeight,
+                    heightLayer: bandIndex + 1,
+                    application: wall.application_type || 'standard',
+                    wallId: wall.id,
+                    thickness: wall.thickness,
+                    wallLength,
+                    wallStart: `(${Math.round(wall.start_x)}, ${Math.round(wall.start_y)})`,
+                    wallEnd: `(${Math.round(wall.end_x)}, ${Math.round(wall.end_y)})`,
+                    inner_face_material: wall.inner_face_material || 'PPGI',
+                    inner_face_thickness: wall.inner_face_thickness ?? 0.5,
+                    outer_face_material: wall.outer_face_material || 'PPGI',
+                    outer_face_thickness: wall.outer_face_thickness ?? 0.5,
+                });
             });
         });
     });

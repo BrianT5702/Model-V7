@@ -1,3 +1,5 @@
+import { wallLayerJointHeightsMm } from './wallHeightLayers';
+
 /**
  * Whole-model orthographic elevations from the building geometry.
  *
@@ -103,6 +105,9 @@ function buildProjectedFace(wall, rooms, doors, view) {
 
     const lengthAlong = Math.hypot(x1 - x0, y1 - y0) || 1;
     const openings = [];
+    const layerJoints = wall.fill_gap_mode
+        ? []
+        : wallLayerJointHeightsMm(z1 - z0, wall.height_layers).map((offset) => z0 + offset);
 
     if (facesCamera) {
         const dx = x1 - x0;
@@ -164,6 +169,7 @@ function buildProjectedFace(wall, rooms, doors, view) {
         facesCamera,
         isEdge,
         openings,
+        layerJoints,
     };
 }
 
