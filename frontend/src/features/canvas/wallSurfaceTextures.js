@@ -19,10 +19,10 @@ function ribHeight(t, grooveFrac) {
   const half = grooveFrac * 0.5;
   if (u < half || u > 1 - half) {
     const d = Math.min(u, 1 - u) / half;
-    return 0.2 + 0.68 * smoothstep(d);
+    return 0.06 + 0.78 * smoothstep(d);
   }
   const inner = (u - half) / (1 - grooveFrac);
-  return 0.88 + 0.12 * Math.sin(Math.PI * inner);
+  return 0.84 + 0.16 * Math.sin(Math.PI * inner);
 }
 
 function fillHeightField(size, ribCount, grooveFrac) {
@@ -46,11 +46,13 @@ function writeAlbedo(ctx, height, size) {
   const bb = 227;
   for (let i = 0; i < size * size; i += 1) {
     const h = height[i];
-    const shade = 0.98 + h * 0.02;
+    // Grooves have to read in flat light. The normal map alone disappears
+    // when the wall faces the camera.
+    const shade = 0.74 + h * 0.26;
     const o = i * 4;
     data[o] = Math.max(0, Math.min(255, br * shade));
     data[o + 1] = Math.max(0, Math.min(255, bg * shade));
-    data[o + 2] = Math.max(0, Math.min(255, bb * shade));
+    data[o + 2] = Math.max(0, Math.min(255, bb * shade + (1 - h) * 6));
     data[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
@@ -143,7 +145,7 @@ function paintToCanvas(size, painter) {
 export function getWallSurfaceTextures(THREE, renderer) {
   const aniso = renderer?.capabilities?.getMaxAnisotropy?.() || 8;
   const cfg = THREE_CONFIG.WALL_SURFACE || {};
-  const key = `${cfg.TEXTURE_SIZE}|${cfg.RIB_PITCH_MM}|${cfg.GROOVE_FRACTION}|${cfg.NORMAL_DERIV_STRENGTH}|${cfg.TILE_WORLD}`;
+  const key = `ribs-v2|${cfg.TEXTURE_SIZE}|${cfg.RIB_PITCH_MM}|${cfg.GROOVE_FRACTION}|${cfg.NORMAL_DERIV_STRENGTH}|${cfg.TILE_WORLD}`;
   if (cached && cached.THREE === THREE && cached.key === key) {
     if (cached.albedo.anisotropy < aniso) {
       cached.albedo.anisotropy = aniso;
@@ -181,9 +183,25 @@ export function getWallSurfaceTextures(THREE, renderer) {
   return cached;
 }
 
-export function prepareWallSurfaceGeometry(THREE, geometry) {
+/** Smooth cast concrete for slab floors. No ribs, seams, or bump grid. */
+export function createCementSurfaceMaterial(THREE, renderer, extra = {}) {
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xc6c3bc,
+    roughness: 0.94,
+    metalness: 0,
+    envMapIntensity: 0.05,
+  });
+  Object.assign(material, extra);
+  return material;
+}
+
+export function finishCementSurfaceMesh() {
+  // Kept so floor setup can call it. A height map here turned into a dot grid.
+}
+
+export function prepareWallSurfaceGeometry(THREE, geometry, tileWorld) {
   if (!geometry || THREE_CONFIG.WALL_SURFACE?.ENABLED === false) return;
-  const tile = THREE_CONFIG.WALL_SURFACE?.TILE_WORLD ?? 1;
+  const tile = tileWorld ?? THREE_CONFIG.WALL_SURFACE?.TILE_WORLD ?? 1;
   const pos = geometry.attributes.position;
   if (!pos) return;
 
@@ -237,6 +255,23 @@ const SURFACE_LOOK = {
   'S/STEEL': { color: 0xc5ccd6, metalness: 0.72, roughness: 0.42 },
   PVC: { color: 0xf3efe4, metalness: 0.04, roughness: 0.92 },
 };
+
+/** Thickness faces are a flat return, not a continuation of the face ribs. */
+function createWallEdgeMaterial(THREE, source) {
+  const material = source.clone();
+  material.map = null;
+  material.normalMap = null;
+  material.roughnessMap = null;
+  material.bumpMap = null;
+  material.color = new THREE.Color(0xd4cfc6);
+  material.roughness = 0.62;
+  material.metalness = 0.2;
+  material.envMapIntensity = 0.16;
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = 1;
+  material.polygonOffsetUnits = 1;
+  return material;
+}
 
 /** One material per wall face. Side and surface type stay on the material for later 3D finishes. */
 export function createWallFaceMaterial(THREE, renderer, face, fallback) {
@@ -327,10 +362,14 @@ export function applyWallFaceSideMaterials(THREE, mesh, renderer, { side1, side2
     if (range.count > 0) geometry.addGroup(range.start, range.count, materialIndex);
   });
 
-  const edgeMaterial = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-  const side1Material = createWallFaceMaterial(THREE, renderer, side1, edgeMaterial);
-  const side2Material = createWallFaceMaterial(THREE, renderer, side2, edgeMaterial);
+  const ribbed = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  const edgeMaterial = createWallEdgeMaterial(THREE, ribbed);
+  const side1Material = createWallFaceMaterial(THREE, renderer, side1, ribbed);
+  const side2Material = createWallFaceMaterial(THREE, renderer, side2, ribbed);
   mesh.material = [edgeMaterial, side1Material, side2Material];
+  if (ribbed !== edgeMaterial && ribbed !== side1Material && ribbed !== side2Material) {
+    disposeMaterialSafe(ribbed);
+  }
   mesh.userData.faceSides = {
     side1: { ...side1, onPositiveZ: Boolean(side1OnPositiveZ) },
     side2: { ...side2, onPositiveZ: !side1OnPositiveZ },
@@ -374,8 +413,8 @@ export function createPanelSurfaceMaterial(THREE, renderer, extra = {}) {
 }
 
 /**
- * Wall ribs with a cool, slightly darker tint. The real door matches the
- * panel; this step is only enough to show where the leaf is.
+ * Same ribbed panel as the wall, in a slightly cooler coated-metal tint.
+ * The frame, gasket, and hardware are what make the leaf read as a door.
  */
 export function createDoorLeafMaterial(THREE, renderer, extra = {}) {
   const material = createPanelSurfaceMaterial(THREE, renderer, extra);

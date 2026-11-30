@@ -36,21 +36,57 @@ export function addGrid(instance) {
 }
 
 /**
- * Soft cool sky → horizon (distinct from white walls).
+ * Daylight sky: blue overhead, pale warm horizon. Matches the reflection map.
  */
+function paintDaylightSky(ctx, width, height) {
+  const gradient = ctx.createLinearGradient(0, 0, 0, height);
+  gradient.addColorStop(0, '#6aa6dc');
+  gradient.addColorStop(0.4, '#b7d3eb');
+  gradient.addColorStop(0.72, '#e7eef5');
+  gradient.addColorStop(1, '#d5dde6');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+}
+
 function createSkyGradientTexture(THREE) {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createLinearGradient(0, 0, 0, 512);
-  gradient.addColorStop(0, '#3e5874');
-  gradient.addColorStop(0.45, '#5d7690');
-  gradient.addColorStop(0.78, '#7d93a8');
-  gradient.addColorStop(1, '#4a5c6c');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 4, 512);
+  paintDaylightSky(ctx, 4, 512);
   const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace || THREE.sRGBEncoding;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Equirectangular daylight used only as the reflection environment. */
+function createDaylightEquirect(THREE) {
+  const width = 512;
+  const height = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, '#6aa6dc');
+  sky.addColorStop(0.36, '#b9d4ec');
+  sky.addColorStop(0.5, '#f4f7f8');
+  sky.addColorStop(0.58, '#d9d3c8');
+  sky.addColorStop(1, '#8e8b86');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+  const sunX = width * 0.68;
+  const sunY = height * 0.36;
+  const sun = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, 42);
+  sun.addColorStop(0, 'rgba(255, 250, 236, 0.85)');
+  sun.addColorStop(1, 'rgba(255, 250, 236, 0)');
+  ctx.fillStyle = sun;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 42, 0, Math.PI * 2);
+  ctx.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.mapping = THREE.EquirectangularReflectionMapping;
   texture.colorSpace = THREE.SRGBColorSpace || THREE.sRGBEncoding;
   texture.needsUpdate = true;
   return texture;
@@ -62,11 +98,12 @@ function createContactShadowTexture(THREE) {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size * 0.48);
-  g.addColorStop(0, 'rgba(18, 24, 36, 0.32)');
-  g.addColorStop(0.4, 'rgba(18, 24, 36, 0.14)');
-  g.addColorStop(0.75, 'rgba(18, 24, 36, 0.05)');
-  g.addColorStop(1, 'rgba(18, 24, 36, 0)');
+  const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size * 0.5);
+  g.addColorStop(0, 'rgba(36, 40, 44, 0.5)');
+  g.addColorStop(0.55, 'rgba(36, 40, 44, 0.32)');
+  g.addColorStop(0.72, 'rgba(36, 40, 44, 0.14)');
+  g.addColorStop(0.9, 'rgba(36, 40, 44, 0.03)');
+  g.addColorStop(1, 'rgba(36, 40, 44, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   const texture = new THREE.CanvasTexture(canvas);
@@ -264,13 +301,21 @@ export function addStudioEnvironment(instance) {
     try {
       const pmrem = new THREE.PMREMGenerator(instance.renderer);
       pmrem.compileEquirectangularShader();
-      const room = new RoomEnvironment();
-      const envTex = pmrem.fromScene(room, 0.04).texture;
+      let envTex = null;
+      let equirect = null;
+      try {
+        equirect = createDaylightEquirect(THREE);
+        envTex = pmrem.fromEquirectangular(equirect).texture;
+      } catch (skyError) {
+        const room = new RoomEnvironment();
+        envTex = pmrem.fromScene(room, 0.04).texture;
+        room.dispose?.();
+      }
       instance.scene.environment = envTex;
       if ('environmentIntensity' in instance.scene) {
-        instance.scene.environmentIntensity = cfg.ENVIRONMENT_INTENSITY ?? 0.65;
+        instance.scene.environmentIntensity = cfg.ENVIRONMENT_INTENSITY ?? 0.55;
       }
-      room.dispose?.();
+      equirect?.dispose();
       pmrem.dispose();
       instance._presentationEnvMap = envTex;
     } catch (e) {
@@ -287,7 +332,7 @@ export function addStudioEnvironment(instance) {
   }
 
   const size = cfg.STUDIO_GROUND_SIZE;
-  const geom = new THREE.PlaneGeometry(size, size, 1, 1);
+  const geom = new THREE.PlaneGeometry(1, 1, 1, 1);
   const mat = new THREE.MeshBasicMaterial({
     color: cfg.STUDIO_GROUND_COLOR,
     side: THREE.FrontSide,
@@ -296,6 +341,7 @@ export function addStudioEnvironment(instance) {
   const ground = new THREE.Mesh(geom, mat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = cfg.STUDIO_GROUND_Y;
+  ground.scale.set(size, size, 1);
   ground.receiveShadow = false;
   ground.castShadow = false;
   ground.name = 'studio_ground';
@@ -338,13 +384,17 @@ export function addStudioEnvironment(instance) {
       const shadowMat = new THREE.MeshBasicMaterial({
         map: createContactShadowTexture(THREE),
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.85,
         depthWrite: false,
+        depthTest: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         side: THREE.FrontSide,
       });
       const contactShadow = new THREE.Mesh(shadowGeom, shadowMat);
       contactShadow.rotation.x = -Math.PI / 2;
-      contactShadow.position.y = cfg.STUDIO_GROUND_Y + 0.12;
+      contactShadow.position.y = cfg.STUDIO_GROUND_Y + 0.04;
       contactShadow.name = 'contact_shadow';
       contactShadow.userData.isContactShadow = true;
       contactShadow.renderOrder = 1;
@@ -593,10 +643,14 @@ export function fitMainLightShadows(instance) {
     }
 
     if (instance.contactShadow) {
-      const contactScale = 1.4;
-      instance.contactShadow.position.x = cx;
-      instance.contactShadow.position.z = cz;
-      instance.contactShadow.scale.set(spanX * contactScale, spanZ * contactScale, 1);
+      const contactScale = 1.75;
+      instance.contactShadow.position.set(cx, (THREE_CONFIG.SCENE.STUDIO_GROUND_Y ?? 0) + 0.04, cz);
+      instance.contactShadow.scale.set(
+        Math.max(spanX * contactScale, 8),
+        Math.max(spanZ * contactScale, 8),
+        1
+      );
+      instance.contactShadow.updateMatrix();
     }
   } catch (e) {
     // Non-fatal

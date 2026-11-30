@@ -100,23 +100,24 @@ export const THREE_CONFIG = {
   },
 
   /**
-   * Studio contrast + soft pad under the building.
+   * Daylight site. One smooth ground plane. The shade under the building
+   * is a transparent decal, not a second solid floor.
    */
   SCENE: {
-    BACKGROUND_COLOR: 0x4e6278,
+    BACKGROUND_COLOR: 0xd5dde6,
     FOG_NEAR: 0,
     FOG_FAR: 0,
-    FOG_COLOR: 0x4e6278,
+    FOG_COLOR: 0xd5dde6,
     STUDIO_GROUND: true,
-    STUDIO_GROUND_COLOR: 0x5c656e,
+    STUDIO_GROUND_COLOR: 0x9aa3a6,
     /** Flush with wall bottoms (was -0.5 → huge under-wall gap). */
     STUDIO_GROUND_Y: 0,
     STUDIO_GROUND_SIZE: 80000,
-    CONTACT_SHADOW: false,
+    CONTACT_SHADOW: true,
     /** Off: dual ground planes z-fight while orbiting (blinks; zoom-in hides it) */
     STUDIO_PAD: false,
     USE_IBL: true,
-    ENVIRONMENT_INTENSITY: parseEnvFloat('REACT_APP_THREE_ENV_INTENSITY', 0.4),
+    ENVIRONMENT_INTENSITY: parseEnvFloat('REACT_APP_THREE_ENV_INTENSITY', 0.55),
     USE_SKY_GRADIENT: true,
   },
 
@@ -134,19 +135,19 @@ export const THREE_CONFIG = {
 
   /** Daylight fill — shadow maps OFF (orbit shadow acne = blink) */
   LIGHTING: {
-    HEMISPHERE_SKY: 0xdbe7f5,
-    HEMISPHERE_GROUND: 0x6a6258,
-    HEMISPHERE_INTENSITY: 0.42,
+    HEMISPHERE_SKY: 0xe8f3fc,
+    HEMISPHERE_GROUND: 0x8d8578,
+    HEMISPHERE_INTENSITY: 0.34,
     AMBIENT_COLOR: 0xfff8f0,
-    AMBIENT_INTENSITY: 0.18,
-    SUN_COLOR: 0xfff3e0,
-    SUN_INTENSITY: 1.35,
+    AMBIENT_INTENSITY: 0.1,
+    SUN_COLOR: 0xfff4e4,
+    SUN_INTENSITY: 1.48,
     SUN_POSITION: { x: 210, y: 380, z: 150 },
     FILL_COLOR: 0xd5e2f0,
-    FILL_INTENSITY: 0.22,
+    FILL_INTENSITY: 0.14,
     FILL_POSITION: { x: -170, y: 150, z: -130 },
     RIM_COLOR: 0xeef4fb,
-    RIM_INTENSITY: 0.1,
+    RIM_INTENSITY: 0.12,
     RIM_POSITION: { x: -70, y: 110, z: 220 },
     SHADOWS: false,
     SHADOW_MAP_SIZE: 2048,
@@ -182,6 +183,18 @@ export const THREE_CONFIG = {
   },
 
   /**
+   * Cast concrete for slab floors. One tile is about 1.2 m of cement,
+   * mottled, with no panel ribs or seams.
+   */
+  CEMENT_SURFACE: {
+    TILE_WORLD: 12,
+    TEXTURE_SIZE: 512,
+    NORMAL_SCALE: 0.28,
+    NORMAL_DERIV_STRENGTH: 2.4,
+    BUMP_SCALE: 0.05,
+  },
+
+  /**
    * Satin coated metal. Enough metalness to read as PPGI, roughness high
    * enough that reflections stay soft.
    */
@@ -190,7 +203,7 @@ export const THREE_CONFIG = {
       color: 0xffffff,
       roughness: 0.42,
       metalness: 0.35,
-      envMapIntensity: 0.22,
+      envMapIntensity: 0.34,
       emissive: 0x000000,
       emissiveIntensity: 0,
       transparent: false,
@@ -214,15 +227,15 @@ export const THREE_CONFIG = {
       transparent: false,
     },
     /**
-     * Multiplied with the warm PPGI ribs (#ECEAE3). Lands near #6588A0,
-     * a blue-gray that stays in the metal family and still reads against
-     * the cream panel under the bright studio light.
+     * Multiplied with the warm PPGI ribs. A cool off-white, close to the
+     * wall panel, so the leaf reads as coated metal. The frame and hardware
+     * are what separate the door from the wall.
      */
     DOOR: {
-      color: 0x6d94b4,
+      color: 0xe7e4dc,
       roughness: 1,
-      metalness: 0.18,
-      envMapIntensity: 0.08,
+      metalness: 0.22,
+      envMapIntensity: 0.24,
       transparent: false,
       opacity: 1,
     },
@@ -259,8 +272,18 @@ export const THREE_CONFIG = {
    * much thinner than the insulated panel.
    */
   DOOR_DETAIL: {
-    FRAME_FACE_MM: 32,
-    FRAME_PROUD_MM: 4,
+    FRAME_FACE_MM: 58,
+    FRAME_PROUD_MM: 12,
+    KICK_MM: 150,
+    RAIL_FACE_MM: 46,
+    LOCK_RAIL_MM: 1050,
+    GASKET_MM: 16,
+    GASKET_PROUD_MM: 4,
+    JAMB_FACE_MM: 54,
+    JAMB_PROUD_MM: 10,
+    HINGE_BARREL_R_MM: 13,
+    HINGE_BARREL_H_MM: 118,
+    HINGE_PLATE_W_MM: 72,
     SLIDE_CLEARANCE_MM: 12,
     GLASS_THICKNESS_MM: 10,
     GLAZING_LINING_MM: 22,
