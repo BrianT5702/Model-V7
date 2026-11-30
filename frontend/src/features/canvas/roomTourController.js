@@ -14,6 +14,7 @@ import {
 } from './tourWallCollision';
 import TourMobileControls, { shouldUseTourMobileControls } from './tourMobileControls';
 import { isDoorOpen, toggleDoorContainer } from './doorInteraction';
+import { rackLocalPoint, rackWorldFrame, rackWorldPoint } from '../warehouse/rackSpecs';
 
 const TOUR = {
   WALK_SPEED: 32,
@@ -277,7 +278,7 @@ export default class RoomTourController {
     return isPointInDoorPassage(this.doorOpenings, x, z, this.instance);
   }
 
-  isBlockedByWall(x, z) {
+  isBlockedByWall(x, z, floorY = null) {
     if (isPointInClosedDoorVolume(this.doorOpenings, x, z, this.instance, this.playerRadius)) {
       return true;
     }
@@ -318,6 +319,41 @@ export default class RoomTourController {
       }
     }
 
+    return this.isBlockedByRack(x, z, floorY == null ? this.player.y : floorY);
+  }
+
+  /**
+   * A rack is a solid column from the floor to above the ceiling.
+   * The camera stops at the sides and cannot cross over the top.
+   */
+  isBlockedByRack(x, z, playerY = this.player.y) {
+    const racks = this.instance.project?.warehouse_racks || [];
+    if (!racks.length) return false;
+    const scale = this.instance.scalingFactor;
+    const offset = this.instance.modelOffset || { x: 0, z: 0 };
+    const rooms = this.instance.project?.rooms || [];
+    const bodyBottom = playerY;
+    const bodyTop = playerY + Math.max(this.eyeHeight, 1750 * scale);
+    for (let index = 0; index < racks.length; index += 1) {
+      const rack = racks[index];
+      const frame = rackWorldFrame(rack, scale, offset);
+      const room = rooms.find((item) => String(item.id) === String(rack.room));
+      const floorY = room
+        ? ((Number(room.base_elevation_mm) || 0) + (Number(room.floor_thickness) || 0)) * scale
+        : 0;
+      const roomTop = room
+        ? floorY + (Number(room.height ?? room.room_height) || 3000) * scale
+        : floorY + frame.height;
+      const columnTop = Math.max(roomTop, floorY + frame.height) + 2000 * scale;
+      if (bodyTop < floorY - 100 * scale || bodyBottom > columnTop) continue;
+      const local = rackLocalPoint(frame, x, z);
+      if (
+        Math.abs(local.x) <= frame.halfLength + this.playerRadius
+        && Math.abs(local.z) <= frame.halfDepth + this.playerRadius
+      ) {
+        return true;
+      }
+    }
     return false;
   }
 
@@ -461,7 +497,7 @@ export default class RoomTourController {
     return this.defaultGroundY;
   }
 
-  canStandAt(x, z) {
+  canStandAt(x, z, floorY = null) {
     if (!this.playBounds) {
       return true;
     }
@@ -469,7 +505,51 @@ export default class RoomTourController {
     if (x < minX || x > maxX || z < minZ || z > maxZ) {
       return false;
     }
-    return !this.isBlockedByWall(x, z);
+    return !this.isBlockedByWall(x, z, floorY);
+  }
+
+  /** A click on a rack is solid. Put the pin in the nearest open spot on that floor. */
+  findOpenStand(x, z, floorY) {
+    if (this.canStandAt(x, z, floorY)) {
+      return { x, z };
+    }
+    const scale = this.instance.scalingFactor || 0.01;
+    const step = 200 * scale;
+    const racks = this.instance.project?.warehouse_racks || [];
+    const offset = this.instance.modelOffset || { x: 0, z: 0 };
+    const pushed = [];
+    racks.forEach((rack) => {
+      const frame = rackWorldFrame(rack, scale, offset);
+      const local = rackLocalPoint(frame, x, z);
+      const pad = this.playerRadius + 120 * scale;
+      const halfL = frame.halfLength + pad;
+      const halfD = frame.halfDepth + pad;
+      if (Math.abs(local.x) > halfL || Math.abs(local.z) > halfD) {
+        return;
+      }
+      const sideX = local.x >= 0 ? halfL : -halfL;
+      const sideZ = local.z >= 0 ? halfD : -halfD;
+      pushed.push(rackWorldPoint(frame, sideX, local.z));
+      pushed.push(rackWorldPoint(frame, local.x, sideZ));
+    });
+    for (let index = 0; index < pushed.length; index += 1) {
+      const point = pushed[index];
+      if (this.canStandAt(point.x, point.z, floorY)) {
+        return point;
+      }
+    }
+    for (let ring = 1; ring <= 24; ring += 1) {
+      const dist = step * ring;
+      for (let sample = 0; sample < 8; sample += 1) {
+        const angle = (sample / 8) * Math.PI * 2;
+        const nx = x + Math.cos(angle) * dist;
+        const nz = z + Math.sin(angle) * dist;
+        if (this.canStandAt(nx, nz, floorY)) {
+          return { x: nx, z: nz };
+        }
+      }
+    }
+    return null;
   }
 
   tryMoveAxis(dx, dz) {
@@ -834,6 +914,8 @@ export default class RoomTourController {
     }
     this.placementMarker.position.set(x, y, z);
     this.placementMarker.visible = true;
+    this.placementMarker.updateMatrixWorld(true);
+    this.instance._renderRequested = true;
   }
 
   removePlacementMarker() {
@@ -852,11 +934,7 @@ export default class RoomTourController {
     this.placementMarker = null;
   }
 
-  handlePlacementClick(event) {
-    if (!this.placementMode) {
-      return;
-    }
-
+  pickFloorPoint(event) {
     const rect = this.instance.renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -864,30 +942,62 @@ export default class RoomTourController {
     );
     this.instance.raycaster.setFromCamera(mouse, this.instance.camera);
     const targets = this.collectPlacementPickTargets();
-    if (!targets.length) {
-      this.updatePlacementHud(true);
+    const hits = targets.length
+      ? this.instance.raycaster.intersectObjects(targets, false)
+      : [];
+    if (hits.length) {
+      const { point } = hits[0];
+      const zone = this.findFloorZoneAt(point.x, point.z, point.y);
+      return { x: point.x, z: point.z, y: zone?.floorY ?? point.y };
+    }
+
+    if (!this.floorZones.length) {
+      this.buildFloorZones();
+    }
+    const ray = this.instance.raycaster.ray;
+    let best = null;
+    this.floorZones.forEach((zone) => {
+      if (Math.abs(ray.direction.y) < 1e-8) {
+        return;
+      }
+      const t = (zone.floorY - ray.origin.y) / ray.direction.y;
+      if (t <= 0) {
+        return;
+      }
+      const x = ray.origin.x + ray.direction.x * t;
+      const z = ray.origin.z + ray.direction.z * t;
+      if (!isPointInPolygon({ x, y: z }, zone.polygon)) {
+        return;
+      }
+      if (!best || t < best.t) {
+        best = { t, x, z, y: zone.floorY };
+      }
+    });
+    return best;
+  }
+
+  handlePlacementClick(event) {
+    if (!this.placementMode) {
       return;
     }
 
-    const hits = this.instance.raycaster.intersectObjects(targets, false);
-    if (!hits.length) {
+    const picked = this.pickFloorPoint(event);
+    if (!picked) {
       this.updatePlacementHud(true);
+      this.instance._renderRequested = true;
       return;
     }
 
-    const { point } = hits[0];
-    const x = point.x;
-    const z = point.z;
-    const zone = this.findFloorZoneAt(x, z, point.y);
-    const y = zone?.floorY ?? point.y;
-
-    if (!this.canStandAt(x, z)) {
+    const stand = this.findOpenStand(picked.x, picked.z, picked.y);
+    if (!stand) {
       this.updatePlacementHud(true);
+      this.instance._renderRequested = true;
       return;
     }
 
-    this.pendingSpawn = { x, y, z };
-    this.updatePlacementMarker(x, y, z);
+    const y = this.getFloorYAt(stand.x, stand.z, picked.y);
+    this.pendingSpawn = { x: stand.x, y, z: stand.z };
+    this.updatePlacementMarker(stand.x, y, stand.z);
     this.updatePlacementHud(false);
   }
 

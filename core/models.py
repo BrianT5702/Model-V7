@@ -1188,3 +1188,137 @@ class Intersection(models.Model):
         
     def __str__(self):
         return f"Intersection between Wall {self.wall_1.id} and Wall {self.wall_2.id} in Project {self.project.name}"
+
+
+class WarehouseRack(models.Model):
+    """A storage rack placed in a room. Items record what sits on each bay."""
+
+    RACK_ASRS = 'asrs'
+    RACK_CUSTOM = 'custom'
+    RACK_TYPES = [
+        (RACK_ASRS, 'ASRS'),
+        (RACK_CUSTOM, 'Custom'),
+    ]
+
+    project = models.ForeignKey(Project, related_name='warehouse_racks', on_delete=models.CASCADE)
+    room = models.ForeignKey(
+        Room,
+        related_name='warehouse_racks',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    name = models.CharField(max_length=120, default='Rack')
+    rack_type = models.CharField(max_length=20, choices=RACK_TYPES, default=RACK_ASRS)
+    length_mm = models.FloatField(default=5200, help_text='Length along the aisle, in mm')
+    width_mm = models.FloatField(default=1100, help_text='Depth of the rack, in mm')
+    height_mm = models.FloatField(default=5650, help_text='Overall height, in mm')
+    bay_count = models.PositiveIntegerField(default=4)
+    level_count = models.PositiveIntegerField(default=6)
+    bay_width_mm = models.FloatField(default=1300)
+    bay_widths_mm = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Width of each column in mm, left to right. Empty means every column is the same.',
+    )
+    level_pitch_mm = models.FloatField(default=900)
+    position_x = models.FloatField(default=0, help_text='Center X in project millimetres')
+    position_y = models.FloatField(default=0, help_text='Center Y in project millimetres')
+    rotation_deg = models.FloatField(default=0)
+    items = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Materials on this rack: name, level, bay, quantity, unit.',
+    )
+    slot_limit = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Max pieces stacked in one bay on one level. Empty uses each item stack limit.',
+    )
+    max_units = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Max pieces on this whole rack. Empty means no extra cap.',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.name} ({self.rack_type}) in Project {self.project_id}'
+
+
+class WarehouseCatalogItem(models.Model):
+    """Stock line that can be fetched from another system, then chosen for a room."""
+
+    ACCESS_PERSON = 'person'
+    ACCESS_FORKLIFT = 'forklift'
+    ACCESS_CHOICES = [
+        (ACCESS_PERSON, 'Person'),
+        (ACCESS_FORKLIFT, 'Forklift'),
+    ]
+
+    project = models.ForeignKey(Project, related_name='warehouse_catalog', on_delete=models.CASCADE)
+    room = models.ForeignKey(
+        Room,
+        related_name='warehouse_catalog',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text='Room selected to store this item. Empty means it is not placed yet.',
+    )
+    external_id = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        help_text='Id from the other stock system. Empty for lines typed here.',
+    )
+    source = models.CharField(max_length=40, blank=True, default='manual')
+    sku = models.CharField(max_length=80, blank=True, default='')
+    name = models.CharField(max_length=160)
+    quantity = models.FloatField(default=0)
+    length_mm = models.FloatField(
+        default=0,
+        help_text='Length of one piece in mm. 0 means it fits in a single column.',
+    )
+    unit = models.CharField(max_length=20, default='pcs')
+    group_name = models.CharField(
+        max_length=160,
+        blank=True,
+        default='',
+        help_text='Lines with the same group stay together. Empty uses the item name.',
+    )
+    stack_limit = models.PositiveIntegerField(
+        default=10,
+        help_text='How many of this item may stack in one bay on one level.',
+    )
+    access = models.CharField(max_length=20, choices=ACCESS_CHOICES, default=ACCESS_PERSON)
+    include = models.BooleanField(
+        default=True,
+        help_text='When true and a room is set, arrange may place this quantity.',
+    )
+    preferred_rack = models.ForeignKey(
+        'WarehouseRack',
+        related_name='preferred_items',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text='Arrange puts this item on this rack first. Empty lets any rack in the room take it.',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['project', 'external_id'],
+                condition=~models.Q(external_id=''),
+                name='unique_catalog_external_id',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.name} ({self.quantity} {self.unit})'

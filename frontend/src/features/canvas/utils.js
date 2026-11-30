@@ -1,8 +1,8 @@
 // Utility functions extracted from Canvas2D.js
 
-import { resolveDoorPlacement, worldToDoorLocal, getSlidePanelYOffset, getSectionalPlanSymbol, getDoorTagModelPoint, DOOR_TAG_RADIUS_MM } from './doorPlacement.js';
+import { resolveDoorPlacement, worldToDoorLocal, getSlidePanelYOffset, getSlidePlanLeaves, getSlideArrowShape, getSectionalPlanSymbol, getDoorTagModelPoint, DOOR_TAG_RADIUS_MM } from './doorPlacement.js';
 import { buildDoorSchedule, doorMarkColor, isDoubleConfiguration } from '../door/doorSchedule';
-import { adjustPlanStrokeColor } from './planCanvasTheme';
+import { adjustPlanStrokeColor, isPlanCanvasDark } from './planCanvasTheme';
 
 // Calculate the area of a polygon given its points
 export function calculatePolygonArea(points) {
@@ -518,9 +518,8 @@ export function drawDoors(ctx, doors, walls, scale, offsetX, offsetY, hoveredDoo
         if (door.door_type === 'slide') {
             const thickness = wallThickness;
             const panelYOffset = getSlidePanelYOffset(placement, thickness);
-            const panelLength = isDouble ? doorWidth * 0.4 : doorWidth * 0.85;
 
-            const drawSlidePanel = (centerX, direction) => {
+            const drawSlidePanel = (centerX, panelLength, direction) => {
                 ctx.save();
                 ctx.translate(centerX * scale, panelYOffset * scale);
                 ctx.strokeStyle = doorColor;
@@ -532,51 +531,31 @@ export function drawDoors(ctx, doors, walls, scale, offsetX, offsetY, hoveredDoo
                     panelLength * scale,
                     thickness * scale
                 );
-                if (isDouble) {
-                    ctx.beginPath();
-                    ctx.moveTo(-panelLength * scale / 2, thickness * scale / 2);
-                    ctx.lineTo(panelLength * scale / 2, -thickness * scale / 2);
-                    ctx.stroke();
-                }
 
-                const arrowY = (isDouble ? thickness * 1.15 : panelYOffset * 2) * scale;
-                const arrowHeadSize = Math.max(3, panelLength * scale * 0.12);
-                const arrowDir = direction === 'right' ? 1 : -1;
-                const arrowStart = -panelLength * scale / 2;
-                const arrowEnd = panelLength * scale / 2;
-
+                const arrow = getSlideArrowShape(panelLength, thickness, panelYOffset, isDouble, direction);
+                const arrowColor = isHovered ? '#0066FF' : (isPlanCanvasDark() ? '#f4f4f5' : '#111111');
+                const px = (point) => point.x * scale;
+                const py = (point) => point.y * scale;
+                ctx.strokeStyle = arrowColor;
+                ctx.fillStyle = arrowColor;
+                ctx.lineWidth = Math.max(1.25, lineWidth);
+                ctx.lineCap = 'round';
                 ctx.beginPath();
-                ctx.moveTo(arrowStart, arrowY);
-                ctx.lineTo(arrowEnd, arrowY);
-                if (arrowDir === 1) {
-                    ctx.moveTo(arrowEnd, arrowY);
-                    ctx.lineTo(arrowEnd - arrowHeadSize, arrowY - arrowHeadSize);
-                    ctx.lineTo(arrowEnd - arrowHeadSize, arrowY + arrowHeadSize);
-                } else {
-                    ctx.moveTo(arrowStart, arrowY);
-                    ctx.lineTo(arrowStart + arrowHeadSize, arrowY - arrowHeadSize);
-                    ctx.lineTo(arrowStart + arrowHeadSize, arrowY + arrowHeadSize);
-                }
-
-                ctx.strokeStyle = strokeColor;
-                ctx.lineWidth = lineWidth;
+                ctx.moveTo(px(arrow.tail), py(arrow.tail));
+                ctx.lineTo(px(arrow.base), py(arrow.base));
                 ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(px(arrow.tip), py(arrow.tip));
+                ctx.lineTo(px(arrow.wing1), py(arrow.wing1));
+                ctx.lineTo(px(arrow.wing2), py(arrow.wing2));
+                ctx.closePath();
+                ctx.fill();
                 ctx.restore();
             };
 
-            if (!isDouble) {
-                drawSlidePanel(0, door.slide_direction || 'right');
-            } else {
-                ctx.beginPath();
-                ctx.moveTo(0, -thickness * scale);
-                ctx.lineTo(0, thickness * scale * 1.6);
-                ctx.strokeStyle = doorColor;
-                ctx.lineWidth = Math.max(1.75, lineWidth);
-                ctx.setLineDash([]);
-                ctx.stroke();
-                drawSlidePanel(-doorWidth * 0.26, 'left');
-                drawSlidePanel(doorWidth * 0.26, 'right');
-            }
+            getSlidePlanLeaves(door).forEach((leaf) => {
+                drawSlidePanel(leaf.centerX, leaf.length, leaf.direction);
+            });
         }
 
         // === DOCK DOOR DRAWING ===

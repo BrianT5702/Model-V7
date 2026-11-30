@@ -6,12 +6,12 @@ from rest_framework import serializers, viewsets, status
 from rest_framework.response import Response
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
-from .models import Project, ProjectFolder, ProjectComment, PlanAnnotation, Storey, Wall, Room, CeilingPanel, CeilingPlan, FloorPanel, FloorPlan, Door, Window, WallWindow, Intersection, CeilingZone
+from .models import Project, ProjectFolder, ProjectComment, PlanAnnotation, Storey, Wall, Room, CeilingPanel, CeilingPlan, FloorPanel, FloorPlan, Door, Window, WallWindow, Intersection, CeilingZone, WarehouseRack, WarehouseCatalogItem
 from .serializers import (
     ProjectSerializer, ProjectListSerializer, ProjectRetrieveSerializer, ProjectFolderSerializer, StoreySerializer, WallSerializer, RoomSerializer, RoomLayoutSerializer,
     CeilingPanelSerializer, CeilingPlanSerializer, FloorPanelSerializer, FloorPlanSerializer,
     DoorSerializer, WindowSerializer, WallWindowSerializer, IntersectionSerializer, CeilingZoneSerializer,
-    ProjectCommentSerializer, PlanAnnotationSerializer,
+    ProjectCommentSerializer, PlanAnnotationSerializer, WarehouseRackSerializer, WarehouseCatalogItemSerializer,
 )
 from .comment_utils import get_unread_comment_counts, mark_project_comments_read
 from django.contrib.auth.models import User
@@ -19,6 +19,8 @@ from .permissions import CanAddProjectComment, PlanAnnotationPermission
 from .project_visibility import scope_queryset_for_salesman
 from .role_utils import ROLE_SALESMAN, user_can_edit
 from .services import WallService, RoomService, DoorService, CeilingService, FloorService, normalize_wall_coordinates
+from .warehouse_arrange import arrange_warehouse
+from .warehouse_import import parse_stock_file, placement_note
 from .share_utils import scope_queryset_for_anonymous_share
 
 
@@ -178,13 +180,12 @@ class ProjectViewSet(ShareScopedModelViewSet):
     @action(detail=False, methods=['post'], url_path='import-from-pdf')
     def import_from_pdf(self, request):
         """
-        Create a new project from a PDF / DWG / DXF floor plan.
+        Create a new project from a DWG or DXF floor plan.
 
         multipart:
           - name: required project name (user-entered)
-          - file: PDF, DWG, or DXF
-          - page_index: optional (PDF)
-          - region_index: optional (DWG/DXF plan cluster)
+          - file: DWG or DXF
+          - region_index: optional plan cluster
         """
         if not user_can_edit(request.user):
             return Response({'error': 'Edit permission required.'}, status=status.HTTP_403_FORBIDDEN)
@@ -198,9 +199,14 @@ class ProjectViewSet(ShareScopedModelViewSet):
             return Response({'error': 'Plan file is required (field name: file).'}, status=status.HTTP_400_BAD_REQUEST)
 
         filename = (upload.name or '').lower()
-        if not filename.endswith(('.pdf', '.dwg', '.dxf')):
+        if filename.endswith('.pdf'):
             return Response(
-                {'error': 'Supported file types: PDF, DWG, DXF.'},
+                {'error': 'PDF import is not supported. Use a DWG or DXF file.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not filename.endswith(('.dwg', '.dxf')):
+            return Response(
+                {'error': 'Supported file types: DWG, DXF.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -349,16 +355,15 @@ class ProjectViewSet(ShareScopedModelViewSet):
     )
     def import_pdf_walls(self, request, pk=None):
         """
-        Preview or import a United Panel plan from PDF / DWG / DXF
-        (walls, doors, rooms, joints when detected).
+        Preview or import a United Panel plan from DWG / DXF
+        (walls and joints when detected).
 
         multipart form:
-          - file: PDF, DWG, or DXF
+          - file: DWG or DXF
           - confirm: 'true' to persist (default preview only)
           - storey: optional storey id
           - replace_existing: 'true' to delete existing walls/doors/rooms/joints first
-          - page_index: optional page number for PDF (default 0)
-          - region_index: optional DWG/DXF plan cluster (default 0 = largest)
+          - region_index: optional plan cluster (default 0 = largest)
         """
         if not user_can_edit(request.user):
             return Response({'error': 'Edit permission required.'}, status=status.HTTP_403_FORBIDDEN)
@@ -369,9 +374,14 @@ class ProjectViewSet(ShareScopedModelViewSet):
             return Response({'error': 'Plan file is required (field name: file).'}, status=status.HTTP_400_BAD_REQUEST)
 
         filename = (upload.name or '').lower()
-        if not filename.endswith(('.pdf', '.dwg', '.dxf')):
+        if filename.endswith('.pdf'):
             return Response(
-                {'error': 'Supported file types: PDF, DWG, DXF.'},
+                {'error': 'PDF import is not supported. Use a DWG or DXF file.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not filename.endswith(('.dwg', '.dxf')):
+            return Response(
+                {'error': 'Supported file types: DWG, DXF.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1649,6 +1659,283 @@ class IntersectionViewSet(ShareScopedModelViewSet):
             return Response(IntersectionSerializer(intersection).data, status=status.HTTP_200_OK)
         except Wall.DoesNotExist:
             return Response({'error': 'One or more walls not found'}, status=status.HTTP_404_NOT_FOUND)
+
+
+class WarehouseCatalogItemViewSet(ShareScopedModelViewSet):
+    queryset = WarehouseCatalogItem.objects.select_related('project', 'room').all()
+    serializer_class = WarehouseCatalogItemSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        project_id = self.request.query_params.get('project')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        return queryset
+
+    @action(detail=False, methods=['post'])
+    def sync(self, request):
+        """Upsert lines from another stock system.
+
+        Body: {project, items: [{external_id, sku, name, quantity, unit, group_name}]}
+        Quantity and names are updated. A line the user already assigned to a room stays assigned.
+        """
+        project_id = request.data.get('project')
+        rows = request.data.get('items') or []
+        if not project_id:
+            return Response({'error': 'project is required'}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(rows, list):
+            return Response({'error': 'items must be a list'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            project = Project.objects.get(pk=project_id)
+        except Project.DoesNotExist:
+            return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        saved = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = str(row.get('name') or '').strip()
+            external_id = str(row.get('external_id') or row.get('id') or '').strip()
+            if not name or not external_id:
+                continue
+            defaults = {
+                'name': name[:160],
+                'sku': str(row.get('sku') or '')[:80],
+                'quantity': row.get('quantity') or 0,
+                'unit': str(row.get('unit') or 'pcs')[:20],
+                'source': 'external',
+            }
+            if row.get('group_name'):
+                defaults['group_name'] = str(row.get('group_name'))[:160]
+            item, created = WarehouseCatalogItem.objects.get_or_create(
+                project=project,
+                external_id=external_id[:120],
+                defaults={**defaults, 'include': False, 'stack_limit': row.get('stack_limit') or 10},
+            )
+            if not created:
+                for field, value in defaults.items():
+                    setattr(item, field, value)
+                item.save()
+            saved.append(item)
+        return Response(WarehouseCatalogItemSerializer(saved, many=True).data)
+
+    @action(detail=False, methods=['post'], url_path='import-file')
+    def import_file(self, request):
+        """Create room items from an Excel, CSV, or PDF list of names and quantities."""
+        upload = request.FILES.get('file')
+        project_id = request.data.get('project')
+        room_id = request.data.get('room')
+        if not upload:
+            return Response({'error': 'Choose an Excel or PDF file.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not project_id:
+            return Response({'error': 'project is required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            project = Project.objects.get(pk=project_id)
+        except Project.DoesNotExist:
+            return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
+        room = None
+        if room_id:
+            try:
+                room = Room.objects.get(pk=room_id, project_id=project.id)
+            except Room.DoesNotExist:
+                return Response({'error': 'Room not found'}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            parsed = parse_stock_file(upload.name, upload.read())
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        created = [
+            WarehouseCatalogItem.objects.create(
+                project=project,
+                room=room,
+                name=item['name'],
+                quantity=item['quantity'],
+                unit=item['unit'] or 'pcs',
+                group_name=item.get('group_name') or '',
+                length_mm=item.get('length_mm') or 0,
+                include=room is not None,
+                source='upload',
+            )
+            for item in parsed
+        ]
+        return Response(WarehouseCatalogItemSerializer(created, many=True).data)
+
+
+class WarehouseRackViewSet(ShareScopedModelViewSet):
+    queryset = WarehouseRack.objects.select_related('project', 'room').all()
+    serializer_class = WarehouseRackSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        project_id = self.request.query_params.get('project')
+        room_id = self.request.query_params.get('room')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        if room_id:
+            queryset = queryset.filter(room_id=room_id)
+        return queryset
+
+    @action(detail=False, methods=['post'])
+    def arrange(self, request):
+        """Group the selected item list onto the room's racks and suggest extra racks."""
+        project_id = request.data.get('project')
+        room_id = request.data.get('room')
+        if not project_id or not room_id:
+            return Response({'error': 'project and room are required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            room = Room.objects.get(pk=room_id, project_id=project_id)
+        except Room.DoesNotExist:
+            return Response({'error': 'Room not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        access = request.data.get('access') or 'person'
+        if access not in ('person', 'forklift'):
+            access = 'person'
+        try:
+            aisle_mm = float(request.data.get('aisle_mm') or (3000 if access == 'forklift' else 1000))
+        except (TypeError, ValueError):
+            aisle_mm = 1000
+
+        rack_rows = list(WarehouseRack.objects.filter(project_id=project_id, room_id=room.id).order_by('id'))
+        catalog = WarehouseCatalogItem.objects.filter(
+            project_id=project_id,
+            room_id=room.id,
+            include=True,
+        )
+        item_rows = [
+            {
+                'id': item.id,
+                'name': item.name,
+                'quantity': item.quantity,
+                'unit': item.unit,
+                'group_name': item.group_name,
+                'stack_limit': item.stack_limit,
+                'length_mm': item.length_mm,
+                'access': item.access,
+                'preferred_rack': item.preferred_rack_id,
+            }
+            for item in catalog
+        ]
+        rack_dicts = [
+            {
+                'id': rack.id,
+                'name': rack.name,
+                'rack_type': rack.rack_type,
+                'length_mm': rack.length_mm,
+                'width_mm': rack.width_mm,
+                'height_mm': rack.height_mm,
+                'bay_count': rack.bay_count,
+                'level_count': rack.level_count,
+                'bay_width_mm': rack.bay_width_mm,
+                'bay_widths_mm': list(rack.bay_widths_mm or []),
+                'level_pitch_mm': rack.level_pitch_mm,
+                'position_x': rack.position_x,
+                'position_y': rack.position_y,
+                'rotation_deg': rack.rotation_deg,
+                'slot_limit': rack.slot_limit,
+                'max_units': rack.max_units,
+            }
+            for rack in rack_rows
+        ]
+        room_height_mm = float(room.height or 3000)
+        grow_levels = bool(request.data.get('grow_levels'))
+        plan = arrange_warehouse(
+            room.room_points or [],
+            rack_dicts,
+            item_rows,
+            aisle_mm,
+            access,
+            room_height_mm=room_height_mm,
+            grow_levels=grow_levels,
+        )
+        apply_items = bool(request.data.get('apply_items'))
+        create_suggested = bool(request.data.get('create_suggested'))
+
+        if apply_items or grow_levels:
+            by_id = {rack.id: rack for rack in rack_rows}
+            for state in plan['states']:
+                rack = by_id.get(state['rack'].get('id'))
+                if rack is None:
+                    continue
+                fields = ['updated_at']
+                if apply_items or grow_levels:
+                    rack.items = state['lines']
+                    fields.append('items')
+                if grow_levels:
+                    rack.height_mm = state['rack'].get('height_mm') or rack.height_mm
+                    rack.level_count = state['rack'].get('level_count') or rack.level_count
+                    rack.level_pitch_mm = state['rack'].get('level_pitch_mm') or rack.level_pitch_mm
+                    fields.extend(['height_mm', 'level_count', 'level_pitch_mm'])
+                rack.save(update_fields=fields)
+
+        created = []
+        if create_suggested:
+            for proposal in plan['suggested']:
+                created.append(WarehouseRack.objects.create(
+                    project_id=project_id,
+                    room_id=room.id,
+                    name=proposal['name'],
+                    rack_type=proposal['rack_type'],
+                    length_mm=proposal['length_mm'],
+                    width_mm=proposal['width_mm'],
+                    height_mm=proposal['height_mm'],
+                    bay_count=proposal['bay_count'],
+                    level_count=proposal['level_count'],
+                    bay_width_mm=proposal['bay_width_mm'],
+                    bay_widths_mm=proposal.get('bay_widths_mm') or [],
+                    level_pitch_mm=proposal['level_pitch_mm'],
+                    position_x=proposal.get('position_x') or 0,
+                    position_y=proposal.get('position_y') or 0,
+                    rotation_deg=0,
+                    items=proposal.get('items') or [],
+                ))
+
+        preview = [
+            {
+                'rack_id': state['rack'].get('id'),
+                'rack_name': state['rack'].get('name'),
+                'items': state['lines'],
+                'units': state['units'],
+            }
+            for state in plan['states']
+        ]
+        all_racks = WarehouseRack.objects.filter(project_id=project_id).order_by('id')
+        suggested_payload = [
+            {
+                'name': rack['name'],
+                'bay_count': rack['bay_count'],
+                'level_count': rack['level_count'],
+                'length_mm': rack['length_mm'],
+                'width_mm': rack['width_mm'],
+                'height_mm': rack['height_mm'],
+                'fits': rack.get('fits', False),
+                'items': rack.get('items') or [],
+            }
+            for rack in plan['suggested']
+        ]
+        unplaced_payload = [
+            {
+                'name': item.get('name'),
+                'quantity': item.get('quantity'),
+                'unit': item.get('unit') or 'pcs',
+            }
+            for item in plan['unplaced']
+        ]
+        return Response({
+            'notes': plan['notes'],
+            'placement_note': placement_note(
+                preview,
+                suggested_payload,
+                unplaced_payload,
+                plan.get('skipped') or [],
+                [note for note in plan.get('notes') or [] if not str(note).startswith('Still not placed')],
+            ),
+            'preview': preview,
+            'suggested_racks': suggested_payload,
+            'unplaced': unplaced_payload,
+            'created_rack_ids': [rack.id for rack in created],
+            'level_up': plan.get('level_up'),
+            'racks': WarehouseRackSerializer(all_racks, many=True).data,
+        })
 
 
 class PlanAnnotationViewSet(ShareScopedModelViewSet):

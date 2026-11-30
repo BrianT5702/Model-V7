@@ -348754,3 +348754,1250 @@ WARNING 2026-10-30 15:06:15,154 log 29596 29264 Forbidden: /api/projects/416/ope
 WARNING 2026-10-30 15:45:41,249 log 29596 39052 Forbidden: /api/projects/416/open-layout/
 WARNING 2026-10-30 15:48:17,009 log 29596 40064 Forbidden: /api/projects/416/open-layout/
 WARNING 2026-10-30 16:15:06,474 log 29596 37984 Forbidden: /api/projects/416/open-layout/
+WARNING 2026-10-30 16:27:18,212 log 29596 27744 Forbidden: /api/projects/416/open-layout/
+WARNING 2026-10-30 16:27:30,091 log 29596 25844 Forbidden: /api/projects/416/open-layout/
+WARNING 2026-10-30 16:27:31,413 log 29596 28192 Forbidden: /api/projects/416/open-layout/
+WARNING 2026-10-30 16:34:06,446 log 29596 15856 Forbidden: /api/projects/416/open-layout/
+INFO 2026-10-30 17:34:25,689 autoreload 22404 17004 Watching for file changes with StatReloader
+INFO 2026-10-30 17:34:46,688 autoreload 22404 17004 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\migrations\0085_wall_tip_to_tip.py changed, reloading.
+INFO 2026-10-30 17:34:49,999 autoreload 32192 10316 Watching for file changes with StatReloader
+INFO 2026-10-30 20:41:03,103 autoreload 32192 10316 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\migrations\0085_wall_tip_to_tip.py changed, reloading.
+INFO 2026-10-30 20:41:16,659 autoreload 25676 31476 Watching for file changes with StatReloader
+INFO 2026-11-12 08:36:51,521 autoreload 12504 29396 Watching for file changes with StatReloader
+INFO 2026-11-12 08:38:33,318 services 12504 8376 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 08:43:56,258 autoreload 12504 29396 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 08:43:59,002 autoreload 9920 20728 Watching for file changes with StatReloader
+INFO 2026-11-12 08:48:27,521 dwg_plan_import 9920 24804 DWG import: drop 78 grid/column mark walls
+INFO 2026-11-12 08:48:27,810 services 9920 24804 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 09:01:41,409 autoreload 9920 20728 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 09:01:43,707 autoreload 7052 11844 Watching for file changes with StatReloader
+INFO 2026-11-12 09:10:14,441 dwg_plan_import 7052 9676 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 09:10:14,517 dwg_plan_import 7052 9676 DWG import: drop 78 grid/column mark walls
+INFO 2026-11-12 09:10:14,933 services 7052 9676 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 09:17:17,274 autoreload 7052 11844 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 09:17:19,437 autoreload 884 22088 Watching for file changes with StatReloader
+INFO 2026-11-12 09:34:30,378 dwg_plan_import 884 13840 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 09:34:30,459 dwg_plan_import 884 13840 DWG import: drop 78 grid/column mark walls
+INFO 2026-11-12 09:34:30,770 services 884 13840 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 09:39:01,219 autoreload 884 22088 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 09:39:03,551 autoreload 21512 11844 Watching for file changes with StatReloader
+INFO 2026-11-12 09:42:53,101 dwg_plan_import 21512 4344 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 09:42:54,045 services 21512 4344 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 09:44:03,283 autoreload 21512 11844 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 09:44:05,785 autoreload 15628 17344 Watching for file changes with StatReloader
+WARNING 2026-11-12 09:46:20,612 log 15628 28884 Bad Request: /api/projects/import-from-pdf/
+INFO 2026-11-12 10:00:41,637 services 15628 26064 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 10:32:25,320 services 15628 3052 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 10:33:05,239 dwg_plan_import 15628 29748 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 10:33:06,037 services 15628 29748 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 10:35:52,177 autoreload 15628 17344 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 10:35:55,986 autoreload 18640 22612 Watching for file changes with StatReloader
+INFO 2026-11-12 10:56:25,756 dwg_plan_import 18640 22580 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 10:56:26,693 services 18640 22580 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 11:12:09,703 autoreload 18640 22612 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 11:12:11,968 autoreload 4592 13676 Watching for file changes with StatReloader
+INFO 2026-11-12 11:21:32,917 dwg_plan_import 4592 5756 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 11:21:34,340 services 4592 5756 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 11:32:58,012 dwg_plan_import 4592 21420 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 11:32:59,510 services 4592 21420 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 11:51:24,964 dwg_plan_import 4592 27360 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 11:51:26,085 services 4592 27360 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 11:59:00,192 dwg_plan_import 4592 8768 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 11:59:01,769 services 4592 8768 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 12:16:55,109 dwg_plan_import 4592 26788 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 12:16:56,471 services 4592 26788 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 12:22:31,300 dwg_plan_import 4592 25448 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 12:22:32,785 services 4592 25448 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 12:23:03,837 autoreload 4592 13676 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 12:23:07,238 autoreload 14964 9676 Watching for file changes with StatReloader
+ERROR 2026-11-12 12:23:26,426 views 14964 30332 Plan create-from-import failed
+Traceback (most recent call last):
+  File "C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py", line 217, in import_from_pdf
+    from .dwg_plan_import import extract_plan_from_upload_bytes
+  File "C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py", line 1450
+    segs = [s for s in segs if s["len"] >= MIN_FACE_LEN_MM]
+IndentationError: unexpected indent
+WARNING 2026-11-12 12:23:26,454 log 14964 30332 Bad Request: /api/projects/import-from-pdf/
+ERROR 2026-11-12 12:23:39,299 views 14964 22632 Plan create-from-import failed
+Traceback (most recent call last):
+  File "C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py", line 217, in import_from_pdf
+    from .dwg_plan_import import extract_plan_from_upload_bytes
+  File "C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py", line 1450
+    segs = [s for s in segs if s["len"] >= MIN_FACE_LEN_MM]
+IndentationError: unexpected indent
+WARNING 2026-11-12 12:23:39,301 log 14964 22632 Bad Request: /api/projects/import-from-pdf/
+INFO 2026-11-12 12:26:31,802 dwg_plan_import 14964 29240 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 12:26:32,622 services 14964 29240 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 12:36:41,894 dwg_plan_import 14964 892 DWG import: read 10 dimension-layer lines as panel walls
+WARNING 2026-11-12 12:36:42,145 log 14964 892 Bad Request: /api/projects/import-from-pdf/
+INFO 2026-11-12 12:36:59,570 dwg_plan_import 14964 3756 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 12:37:00,452 services 14964 3756 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 12:41:48,706 autoreload 14964 9676 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 12:41:51,900 autoreload 28364 14916 Watching for file changes with StatReloader
+INFO 2026-11-12 12:47:14,522 dwg_plan_import 28364 27536 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 12:47:15,335 services 28364 27536 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 12:50:18,968 autoreload 28364 14916 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\pdf_plan_import.py changed, reloading.
+INFO 2026-11-12 12:50:21,477 autoreload 12592 24508 Watching for file changes with StatReloader
+INFO 2026-11-12 14:11:13,343 dwg_plan_import 23232 30184 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 14:16:42,229 dwg_plan_import 12592 20944 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 14:16:43,179 services 12592 20944 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 14:41:19,098 autoreload 12592 24508 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 14:41:21,786 autoreload 14156 26132 Watching for file changes with StatReloader
+INFO 2026-11-12 14:50:29,503 dwg_plan_import 29688 8172 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 14:50:29,661 dwg_plan_import 29688 8172 DWG import: drop 6 loose door spur(s)
+INFO 2026-11-12 14:50:30,757 services 29688 8172 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 15:07:41,687 autoreload 14156 26132 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-12 15:07:44,393 autoreload 31464 25992 Watching for file changes with StatReloader
+INFO 2026-11-12 15:07:52,760 autoreload 31464 25992 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-12 15:07:55,631 autoreload 31900 30416 Watching for file changes with StatReloader
+INFO 2026-11-12 16:25:15,590 dwg_plan_import 31900 3208 DWG import: read 10 dimension-layer lines as panel walls
+INFO 2026-11-12 16:25:15,728 dwg_plan_import 31900 3208 DWG import: drop 6 loose door spur(s)
+INFO 2026-11-12 16:25:16,880 services 31900 3208 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-12 16:36:19,479 autoreload 31900 30416 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\dwg_plan_import.py changed, reloading.
+INFO 2026-11-12 16:36:23,426 autoreload 33096 31360 Watching for file changes with StatReloader
+INFO 2026-11-12 16:52:33,122 services 24708 33656 Updated base_elevation_mm for 0 wall(s)
+WARNING 2026-11-12 17:28:29,690 log 33096 23376 Forbidden (CSRF token missing.): /api/analytics/collect
+INFO 2026-11-20 08:50:01,855 autoreload 7596 9656 Watching for file changes with StatReloader
+WARNING 2026-11-20 08:53:02,599 log 7596 16808 Not Found: /
+WARNING 2026-11-20 08:53:02,764 log 7596 16808 Not Found: /favicon.ico
+INFO 2026-11-23 14:40:30,985 autoreload 23876 24196 Watching for file changes with StatReloader
+INFO 2026-11-26 11:29:52,308 autoreload 26744 26236 Watching for file changes with StatReloader
+INFO 2026-11-26 11:33:51,025 services 26744 9516 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-26 11:34:09,767 services 26744 28572 calculate_minimum_wall_height called with wall_ids: [16869, 16870, 16871, 16872]
+INFO 2026-11-26 11:34:09,767 services 26744 28572 Converted wall_ids to integers: [16869, 16870, 16871, 16872]
+INFO 2026-11-26 11:34:09,771 services 26744 28572 Found 4 walls
+INFO 2026-11-26 11:34:09,773 services 26744 28572 Calculated minimum wall height: 400.0
+INFO 2026-11-26 11:34:22,693 views 26744 23032 Creating room with data: {'room_name': 'Warehouse', 'floor_type': 'None', 'floor_thickness': '0', 'floor_layers': 1, 'temperature': 0, 'temperature_min': 0, 'temperature_max': 0, 'height': 4000, 'height_min': 4000, 'height_max': 4000, 'base_elevation_mm': 0, 'allow_variable_wall_heights': False, 'remarks': '', 'walls': [16869, 16870, 16871, 16872], 'project': '613', 'room_points': [{'x': 0, 'y': 0}, {'x': 10000, 'y': 0}, {'x': 10000, 'y': 10000}, {'x': 0, 'y': 10000}], 'storey': 270}
+INFO 2026-11-26 11:34:22,696 services 26744 23032 create_room_with_height called with room_data: {'room_name': 'Warehouse', 'floor_type': 'None', 'floor_thickness': '0', 'floor_layers': 1, 'temperature': 0, 'temperature_min': 0, 'temperature_max': 0, 'height': 4000, 'height_min': 4000, 'height_max': 4000, 'base_elevation_mm': 0, 'allow_variable_wall_heights': False, 'remarks': '', 'walls': [16869, 16870, 16871, 16872], 'project': '613', 'room_points': [{'x': 0, 'y': 0}, {'x': 10000, 'y': 0}, {'x': 10000, 'y': 10000}, {'x': 0, 'y': 10000}], 'storey': 270}
+INFO 2026-11-26 11:34:22,721 services 26744 23032 Created room with ID: 943, height: 4000.0, allow_variable_wall_heights: False
+INFO 2026-11-26 11:34:22,721 services 26744 23032 Adding 4 walls to room
+INFO 2026-11-26 11:34:22,721 services 26744 23032 Converted wall IDs: [16869, 16870, 16871, 16872]
+INFO 2026-11-26 11:34:22,725 services 26744 23032 Found 4 walls to add to room
+INFO 2026-11-26 11:34:22,745 services 26744 23032 Added walls to room 943
+INFO 2026-11-26 11:34:22,745 services 26744 23032 update_wall_heights_for_room called with wall_ids: [16869, 16870, 16871, 16872], new_height: 4000.0, room_storey_id: 270
+INFO 2026-11-26 11:34:22,745 services 26744 23032 Converted wall_ids to integers: [16869, 16870, 16871, 16872]
+INFO 2026-11-26 11:34:22,747 services 26744 23032 Found 4 walls to update
+INFO 2026-11-26 11:34:22,751 services 26744 23032 Processing wall 16869: current height = 400.0, storey_id = 270
+INFO 2026-11-26 11:34:22,752 services 26744 23032 Wall 16869 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-26 11:34:22,753 services 26744 23032   Room 943 (Warehouse, storey 270): height = 4000.0
+INFO 2026-11-26 11:34:22,754 services 26744 23032 Wall 16869 is shared by 1 room(s) on the same storey, using max height: 4000.0
+INFO 2026-11-26 11:34:22,756 services 26744 23032 Wall 16869: updated to height = 4000.0
+INFO 2026-11-26 11:34:22,757 services 26744 23032 Processing wall 16870: current height = 400.0, storey_id = 270
+INFO 2026-11-26 11:34:22,758 services 26744 23032 Wall 16870 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-26 11:34:22,759 services 26744 23032   Room 943 (Warehouse, storey 270): height = 4000.0
+INFO 2026-11-26 11:34:22,759 services 26744 23032 Wall 16870 is shared by 1 room(s) on the same storey, using max height: 4000.0
+INFO 2026-11-26 11:34:22,762 services 26744 23032 Wall 16870: updated to height = 4000.0
+INFO 2026-11-26 11:34:22,762 services 26744 23032 Processing wall 16871: current height = 400.0, storey_id = 270
+INFO 2026-11-26 11:34:22,764 services 26744 23032 Wall 16871 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-26 11:34:22,766 services 26744 23032   Room 943 (Warehouse, storey 270): height = 4000.0
+INFO 2026-11-26 11:34:22,766 services 26744 23032 Wall 16871 is shared by 1 room(s) on the same storey, using max height: 4000.0
+INFO 2026-11-26 11:34:22,768 services 26744 23032 Wall 16871: updated to height = 4000.0
+INFO 2026-11-26 11:34:22,769 services 26744 23032 Processing wall 16872: current height = 400.0, storey_id = 270
+INFO 2026-11-26 11:34:22,771 services 26744 23032 Wall 16872 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-26 11:34:22,772 services 26744 23032   Room 943 (Warehouse, storey 270): height = 4000.0
+INFO 2026-11-26 11:34:22,773 services 26744 23032 Wall 16872 is shared by 1 room(s) on the same storey, using max height: 4000.0
+INFO 2026-11-26 11:34:22,776 services 26744 23032 Wall 16872: updated to height = 4000.0
+INFO 2026-11-26 11:34:22,776 services 26744 23032 Updated 4 walls total
+INFO 2026-11-26 11:34:22,777 services 26744 23032 Updated 4 walls for room 943
+INFO 2026-11-26 11:34:22,789 services 26744 23032 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-26 11:34:22,790 services 26744 23032 Updated base elevations for walls in room 943
+INFO 2026-11-26 11:34:22,790 views 26744 23032 Successfully created room 943 with height 4000.0
+INFO 2026-11-26 11:52:40,223 autoreload 26744 26236 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\models.py changed, reloading.
+INFO 2026-11-26 11:52:41,448 autoreload 30168 19352 Watching for file changes with StatReloader
+INFO 2026-11-26 11:52:46,152 autoreload 30168 19352 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\models.py changed, reloading.
+INFO 2026-11-26 11:52:47,222 autoreload 4432 30244 Watching for file changes with StatReloader
+INFO 2026-11-26 11:53:33,081 autoreload 4432 30244 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\serializers.py changed, reloading.
+INFO 2026-11-26 11:53:34,341 autoreload 14952 31688 Watching for file changes with StatReloader
+INFO 2026-11-26 11:53:37,009 autoreload 14952 31688 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 11:53:38,451 autoreload 2344 26760 Watching for file changes with StatReloader
+INFO 2026-11-26 11:53:42,441 autoreload 2344 26760 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 11:53:43,525 autoreload 12240 22440 Watching for file changes with StatReloader
+INFO 2026-11-26 11:53:49,312 autoreload 12240 22440 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 11:53:50,415 autoreload 9048 22504 Watching for file changes with StatReloader
+INFO 2026-11-26 11:53:59,943 autoreload 9048 22504 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 11:54:01,114 autoreload 24260 28892 Watching for file changes with StatReloader
+INFO 2026-11-26 11:54:03,536 autoreload 24260 28892 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\project_copy.py changed, reloading.
+INFO 2026-11-26 11:54:04,792 autoreload 25660 12212 Watching for file changes with StatReloader
+INFO 2026-11-26 11:54:07,138 autoreload 25660 12212 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\project_copy.py changed, reloading.
+INFO 2026-11-26 11:54:08,133 autoreload 10504 24636 Watching for file changes with StatReloader
+INFO 2026-11-26 11:54:19,913 autoreload 10504 24636 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 11:54:20,837 autoreload 21404 21684 Watching for file changes with StatReloader
+ERROR 2026-11-26 11:54:57,164 log 21404 28796 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.slot_limit does not exist
+LINE 1: ...ck"."rotation_deg", "core_warehouserack"."items", "core_ware...
+                                                             ^
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.slot_limit does not exist
+LINE 1: ...ck"."rotation_deg", "core_warehouserack"."items", "core_ware...
+                                                             ^
+
+ERROR 2026-11-26 11:54:59,828 log 21404 25272 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.slot_limit does not exist
+LINE 1: ...ck"."rotation_deg", "core_warehouserack"."items", "core_ware...
+                                                             ^
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.slot_limit does not exist
+LINE 1: ...ck"."rotation_deg", "core_warehouserack"."items", "core_ware...
+                                                             ^
+
+INFO 2026-11-26 12:03:01,397 autoreload 21404 21684 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\models.py changed, reloading.
+INFO 2026-11-26 12:03:02,475 autoreload 25764 30048 Watching for file changes with StatReloader
+INFO 2026-11-26 12:03:05,148 autoreload 25764 30048 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\serializers.py changed, reloading.
+INFO 2026-11-26 12:03:06,654 autoreload 7820 29476 Watching for file changes with StatReloader
+ERROR 2026-11-26 12:03:16,740 log 7820 26308 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:03:21,446 log 7820 20840 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:03:40,811 log 7820 23528 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:03:56,525 log 7820 21960 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:04:02,485 log 7820 29596 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:04:09,835 log 7820 12796 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:04:11,139 log 7820 29116 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:04:17,663 log 7820 28592 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:04:21,432 log 7820 31172 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+ERROR 2026-11-26 12:04:59,648 log 7820 27960 Internal Server Error: /api/warehouse-racks/
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg2.errors.UndefinedColumn: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\views\decorators\csrf.py", line 65, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\viewsets.py", line 124, in view
+    return self.dispatch(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 509, in dispatch
+    response = self.handle_exception(exc)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 469, in handle_exception
+    self.raise_uncaught_exception(exc)
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 480, in raise_uncaught_exception
+    raise exc
+  File "C:\Users\brian\Lib\site-packages\rest_framework\views.py", line 506, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\mixins.py", line 46, in list
+    return Response(serializer.data)
+                    ^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 795, in data
+    ret = super().data
+          ^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 249, in data
+    self._data = self.to_representation(self.instance)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\rest_framework\serializers.py", line 714, in to_representation
+    self.child.to_representation(item) for item in iterable
+                                                   ^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 400, in __iter__
+    self._fetch_all()
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 1928, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\query.py", line 91, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\models\sql\compiler.py", line 1574, in execute_sql
+    cursor.execute(sql, params)
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 122, in execute
+    return super().execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brian\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\brian\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: column core_warehouserack.bay_widths_mm does not exist
+LINE 1: ...evel_count", "core_warehouserack"."bay_width_mm", "core_ware...
+                                                             ^
+HINT:  Perhaps you meant to reference the column "core_warehouserack.bay_width_mm".
+
+INFO 2026-11-26 12:25:23,275 autoreload 7820 29476 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 12:25:24,322 autoreload 20684 29264 Watching for file changes with StatReloader
+INFO 2026-11-26 12:25:27,835 autoreload 20684 29264 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 12:25:28,675 autoreload 24664 11676 Watching for file changes with StatReloader
+INFO 2026-11-26 12:25:35,408 autoreload 24664 11676 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 12:25:36,370 autoreload 30384 20668 Watching for file changes with StatReloader
+INFO 2026-11-26 14:13:21,994 autoreload 30384 20668 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-26 14:13:23,314 autoreload 7964 31448 Watching for file changes with StatReloader
+INFO 2026-11-26 14:13:27,064 autoreload 7964 31448 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-26 14:13:28,469 autoreload 29684 976 Watching for file changes with StatReloader
+INFO 2026-11-26 14:23:58,262 autoreload 29684 976 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\models.py changed, reloading.
+INFO 2026-11-26 14:23:59,439 autoreload 28692 8212 Watching for file changes with StatReloader
+INFO 2026-11-26 14:24:03,369 autoreload 28692 8212 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 14:24:04,475 autoreload 30448 12416 Watching for file changes with StatReloader
+INFO 2026-11-26 14:24:06,896 autoreload 30448 12416 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 14:24:08,062 autoreload 32892 6748 Watching for file changes with StatReloader
+INFO 2026-11-26 14:24:12,709 autoreload 32892 6748 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 14:24:13,741 autoreload 28844 25588 Watching for file changes with StatReloader
+INFO 2026-11-26 14:24:18,317 autoreload 28844 25588 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\project_copy.py changed, reloading.
+INFO 2026-11-26 14:24:19,574 autoreload 13836 30676 Watching for file changes with StatReloader
+INFO 2026-11-26 14:32:21,440 autoreload 13836 30676 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 14:32:22,851 autoreload 7196 31624 Watching for file changes with StatReloader
+INFO 2026-11-26 14:32:26,545 autoreload 7196 31624 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-26 14:32:27,558 autoreload 30728 32748 Watching for file changes with StatReloader
+INFO 2026-11-26 15:01:02,794 autoreload 30728 32748 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 15:01:03,866 autoreload 29952 31820 Watching for file changes with StatReloader
+INFO 2026-11-26 15:01:09,410 autoreload 29952 31820 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 15:01:10,384 autoreload 15728 34400 Watching for file changes with StatReloader
+INFO 2026-11-26 15:01:12,818 autoreload 15728 34400 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 15:01:13,734 autoreload 20856 23616 Watching for file changes with StatReloader
+INFO 2026-11-26 15:30:24,095 autoreload 20856 23616 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 15:30:25,174 autoreload 33684 11416 Watching for file changes with StatReloader
+INFO 2026-11-26 15:30:27,722 autoreload 33684 11416 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 15:30:29,043 autoreload 20776 29596 Watching for file changes with StatReloader
+INFO 2026-11-26 16:12:27,020 autoreload 20776 29596 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 16:12:29,807 autoreload 28604 29176 Watching for file changes with StatReloader
+INFO 2026-11-26 16:12:37,355 autoreload 28604 29176 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\migrations\0093_catalog_preferred_rack.py changed, reloading.
+INFO 2026-11-26 16:12:39,803 autoreload 31456 32712 Watching for file changes with StatReloader
+INFO 2026-11-26 16:14:56,447 autoreload 31456 32712 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\models.py changed, reloading.
+INFO 2026-11-26 16:14:57,465 autoreload 13928 5276 Watching for file changes with StatReloader
+INFO 2026-11-26 16:15:01,655 autoreload 13928 5276 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 16:15:02,598 autoreload 32108 30292 Watching for file changes with StatReloader
+INFO 2026-11-26 16:15:11,359 autoreload 32108 30292 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 16:15:12,471 autoreload 32176 11716 Watching for file changes with StatReloader
+INFO 2026-11-26 16:15:15,045 autoreload 32176 11716 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 16:15:16,010 autoreload 31924 30272 Watching for file changes with StatReloader
+INFO 2026-11-26 16:15:20,733 autoreload 31924 30272 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 16:15:22,132 autoreload 34048 31996 Watching for file changes with StatReloader
+INFO 2026-11-26 16:15:31,458 autoreload 34048 31996 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-26 16:15:33,079 autoreload 33748 20360 Watching for file changes with StatReloader
+INFO 2026-11-26 16:15:36,081 autoreload 33748 20360 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-26 16:15:37,202 autoreload 21960 25976 Watching for file changes with StatReloader
+INFO 2026-11-26 16:28:59,614 autoreload 21960 25976 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-26 16:29:01,428 autoreload 16804 31516 Watching for file changes with StatReloader
+INFO 2026-11-26 16:51:54,891 autoreload 16804 31516 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-26 16:51:56,577 autoreload 25548 27660 Watching for file changes with StatReloader
+INFO 2026-11-26 16:51:59,520 autoreload 25548 27660 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-26 16:52:00,933 autoreload 28572 32800 Watching for file changes with StatReloader
+INFO 2026-11-26 17:09:58,063 autoreload 28572 32800 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 17:09:59,888 autoreload 4712 8344 Watching for file changes with StatReloader
+INFO 2026-11-26 17:10:11,994 autoreload 4712 8344 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 17:10:13,736 autoreload 32328 26008 Watching for file changes with StatReloader
+INFO 2026-11-26 17:10:27,142 autoreload 32328 26008 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-26 17:10:28,542 autoreload 33412 23600 Watching for file changes with StatReloader
+INFO 2026-11-26 17:13:33,119 autoreload 33412 23600 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\models.py changed, reloading.
+INFO 2026-11-26 17:13:34,956 autoreload 11404 31368 Watching for file changes with StatReloader
+INFO 2026-11-27 08:53:14,539 autoreload 4592 14260 Watching for file changes with StatReloader
+INFO 2026-11-27 08:55:14,900 views 4592 13280 Updating room with data: {'room_name': 'Warehouse', 'floor_type': 'None', 'floor_thickness': 0, 'floor_layers': 1, 'temperature': 0, 'temperature_min': 0, 'temperature_max': 0, 'height': 8000, 'height_min': 8000, 'height_max': 8000, 'base_elevation_mm': 0, 'allow_variable_wall_heights': False, 'remarks': '', 'walls': [16869, 16870, 16871, 16872], 'project': '613', 'room_points': [{'x': 0, 'y': 0}, {'x': 10000, 'y': 0}, {'x': 10000, 'y': 10000}, {'x': 0, 'y': 10000}], 'storey': 270, 'id': 943}
+INFO 2026-11-27 08:55:14,980 views 4592 13280 Found room to update: 943, current height: 4000.0
+INFO 2026-11-27 08:55:15,022 views 4592 13280 Updated room height to: 8000.0
+INFO 2026-11-27 08:55:15,023 views 4592 13280 Updating 4 walls with new height: 8000.0, room storey: 270
+INFO 2026-11-27 08:55:15,023 services 4592 13280 update_wall_heights_for_room called with wall_ids: [16869, 16870, 16871, 16872], new_height: 8000.0, room_storey_id: 270
+INFO 2026-11-27 08:55:15,023 services 4592 13280 Converted wall_ids to integers: [16869, 16870, 16871, 16872]
+INFO 2026-11-27 08:55:15,025 services 4592 13280 Found 4 walls to update
+INFO 2026-11-27 08:55:15,028 services 4592 13280 Processing wall 16869: current height = 4000.0, storey_id = 270
+INFO 2026-11-27 08:55:15,029 services 4592 13280 Wall 16869 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-27 08:55:15,029 services 4592 13280   Room 943 (Warehouse, storey 270): height = 8000.0
+INFO 2026-11-27 08:55:15,029 services 4592 13280 Wall 16869 is shared by 1 room(s) on the same storey, using max height: 8000.0
+INFO 2026-11-27 08:55:15,032 services 4592 13280 Wall 16869: updated to height = 8000.0
+INFO 2026-11-27 08:55:15,032 services 4592 13280 Processing wall 16870: current height = 4000.0, storey_id = 270
+INFO 2026-11-27 08:55:15,033 services 4592 13280 Wall 16870 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-27 08:55:15,034 services 4592 13280   Room 943 (Warehouse, storey 270): height = 8000.0
+INFO 2026-11-27 08:55:15,034 services 4592 13280 Wall 16870 is shared by 1 room(s) on the same storey, using max height: 8000.0
+INFO 2026-11-27 08:55:15,037 services 4592 13280 Wall 16870: updated to height = 8000.0
+INFO 2026-11-27 08:55:15,038 services 4592 13280 Processing wall 16871: current height = 4000.0, storey_id = 270
+INFO 2026-11-27 08:55:15,039 services 4592 13280 Wall 16871 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-27 08:55:15,040 services 4592 13280   Room 943 (Warehouse, storey 270): height = 8000.0
+INFO 2026-11-27 08:55:15,040 services 4592 13280 Wall 16871 is shared by 1 room(s) on the same storey, using max height: 8000.0
+INFO 2026-11-27 08:55:15,042 services 4592 13280 Wall 16871: updated to height = 8000.0
+INFO 2026-11-27 08:55:15,042 services 4592 13280 Processing wall 16872: current height = 4000.0, storey_id = 270
+INFO 2026-11-27 08:55:15,044 services 4592 13280 Wall 16872 (storey 270) is shared by 1 room(s) on the same storey
+INFO 2026-11-27 08:55:15,044 services 4592 13280   Room 943 (Warehouse, storey 270): height = 8000.0
+INFO 2026-11-27 08:55:15,045 services 4592 13280 Wall 16872 is shared by 1 room(s) on the same storey, using max height: 8000.0
+INFO 2026-11-27 08:55:15,046 services 4592 13280 Wall 16872: updated to height = 8000.0
+INFO 2026-11-27 08:55:15,046 services 4592 13280 Updated 4 walls total
+INFO 2026-11-27 08:55:15,046 views 4592 13280 Successfully updated 4 walls
+INFO 2026-11-27 08:55:15,046 views 4592 13280 Skipping boundary recalculation for room 943: client supplied room_points
+INFO 2026-11-27 08:55:15,057 services 4592 13280 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-27 08:55:15,057 views 4592 13280 Updated base elevations for 4 walls after room base elevation change
+INFO 2026-11-27 08:58:44,958 autoreload 4592 14260 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-27 08:58:46,324 autoreload 26392 29808 Watching for file changes with StatReloader
+INFO 2026-11-27 08:58:49,148 autoreload 26392 29808 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-27 08:58:50,756 autoreload 29764 29852 Watching for file changes with StatReloader
+INFO 2026-11-27 08:58:53,876 autoreload 29764 29852 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-27 08:58:54,817 autoreload 616 19520 Watching for file changes with StatReloader
+INFO 2026-11-27 08:59:20,025 autoreload 616 19520 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-27 08:59:20,978 autoreload 29728 17864 Watching for file changes with StatReloader
+INFO 2026-11-27 08:59:24,455 autoreload 29728 17864 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-11-27 08:59:25,405 autoreload 26148 12176 Watching for file changes with StatReloader
+INFO 2026-11-27 08:59:46,598 autoreload 26148 12176 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-27 08:59:47,525 autoreload 30296 13904 Watching for file changes with StatReloader
+INFO 2026-11-27 11:17:22,081 autoreload 30296 13904 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-11-27 11:17:24,108 autoreload 32216 32204 Watching for file changes with StatReloader
+INFO 2026-11-27 11:24:27,933 autoreload 32216 32204 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_import.py changed, reloading.
+INFO 2026-11-27 11:24:28,861 autoreload 19840 22808 Watching for file changes with StatReloader
+INFO 2026-11-27 11:48:25,961 services 19840 27556 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-27 12:28:56,554 services 19840 15816 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-11-27 14:54:43,669 autoreload 28196 6532 Watching for file changes with StatReloader
+INFO 2026-11-27 16:43:09,260 autoreload 13892 20788 Watching for file changes with StatReloader

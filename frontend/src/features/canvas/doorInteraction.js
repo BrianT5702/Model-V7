@@ -50,8 +50,8 @@ export function animateDoorToState(instance, doorContainer, doorInfo, open) {
       const leftAngle = open ? Math.PI / 2 * (mountedInside ? -1 : 1) : 0;
       const rightAngle = open ? Math.PI / 2 * (mountedInside ? 1 : -1) : 0;
       if (window.gsap) {
-        window.gsap.to(leftPanel.rotation, { y: leftAngle, duration: 0.85, ease: 'power2.inOut' });
-        window.gsap.to(rightPanel.rotation, { y: rightAngle, duration: 0.85, ease: 'power2.inOut' });
+        window.gsap.to(leftPanel.rotation, { y: leftAngle, duration: 0.85, ease: 'power2.inOut', onUpdate: () => refreshDoorHardware(doorContainer) });
+        window.gsap.to(rightPanel.rotation, { y: rightAngle, duration: 0.85, ease: 'power2.inOut', onUpdate: () => refreshDoorHardware(doorContainer) });
       } else {
         leftPanel.rotation.y = leftAngle;
         rightPanel.rotation.y = rightAngle;
@@ -77,7 +77,12 @@ export function animateDoorToState(instance, doorContainer, doorInfo, open) {
     }
     const targetAngle = open ? Math.PI / 2 * baseDir : 0;
     if (window.gsap) {
-      window.gsap.to(doorPanel.rotation, { y: targetAngle, duration: 0.85, ease: 'power2.inOut' });
+      window.gsap.to(doorPanel.rotation, {
+        y: targetAngle,
+        duration: 0.85,
+        ease: 'power2.inOut',
+        onUpdate: () => refreshDoorHardware(doorContainer),
+      });
     } else {
       doorPanel.rotation.y = targetAngle;
     }

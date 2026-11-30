@@ -130,6 +130,53 @@ export function getSlidePanelYOffset(placement, wallThickness) {
     return placement.isInterior ? wallThickness : -wallThickness;
 }
 
+/**
+ * Slide leaves in door-local millimetres.
+ * A double door is two equal rectangles that meet at the center.
+ * Together they match the opening hatch (85% of the door width).
+ */
+export function getSlidePlanLeaves(door) {
+    const doorWidth = Math.max(0, Number(door?.width) || 0);
+    const symbolLength = doorWidth * 0.85;
+    const isDouble = String(door?.configuration || '').toLowerCase().includes('double');
+    if (!isDouble) {
+        return [{
+            centerX: 0,
+            length: symbolLength,
+            direction: door?.slide_direction || 'right',
+        }];
+    }
+    const length = symbolLength / 2;
+    return [
+        { centerX: -length / 2, length, direction: 'left' },
+        { centerX: length / 2, length, direction: 'right' },
+    ];
+}
+
+/**
+ * Slide-direction arrow in panel-local millimetres (origin at the leaf center).
+ * Shaft plus a filled triangular head. The head stays inside the leaf length.
+ */
+export function getSlideArrowShape(panelLength, thickness, panelYOffset, isDouble, direction) {
+    const dir = direction === 'right' ? 1 : -1;
+    const length = Math.max(0, Number(panelLength) || 0);
+    const depth = Math.max(1, Number(thickness) || 1);
+    const shaft = length * 0.68;
+    const head = Math.min(shaft * 0.22, depth * 0.9);
+    const wing = head * 0.5;
+    const y = isDouble ? depth * 1.15 : (Number(panelYOffset) || 0) * 2;
+    const tipX = dir * (shaft / 2);
+    const tailX = -dir * (shaft / 2);
+    const baseX = tipX - dir * head;
+    return {
+        tail: { x: tailX, y },
+        base: { x: baseX, y },
+        tip: { x: tipX, y },
+        wing1: { x: baseX, y: y - wing },
+        wing2: { x: baseX, y: y + wing },
+    };
+}
+
 export function worldToDoorLocal(worldX, worldY, placement) {
     const { doorCenterX, doorCenterY, angle, ySign } = placement;
     const dx = worldX - doorCenterX;
@@ -306,15 +353,12 @@ function collectDoorSymbolPoints(door, wall, placement) {
     }
 
     if (door.door_type === 'slide') {
-        const isDoubleSlide = String(door.configuration || '').includes('double');
-        const panelLength = isDoubleSlide ? door.width * 0.4 : door.width;
         const panelYOffset = getSlidePanelYOffset(placement, wallThickness);
-        const offsets = isDoubleSlide ? [-door.width * 0.26, door.width * 0.26] : [0];
-        for (const offsetX of offsets) {
-            addLocal(offsetX - panelLength / 2, panelYOffset - wallThickness / 2);
-            addLocal(offsetX + panelLength / 2, panelYOffset - wallThickness / 2);
-            addLocal(offsetX + panelLength / 2, panelYOffset + wallThickness / 2);
-            addLocal(offsetX - panelLength / 2, panelYOffset + wallThickness / 2);
+        for (const leaf of getSlidePlanLeaves(door)) {
+            addLocal(leaf.centerX - leaf.length / 2, panelYOffset - wallThickness / 2);
+            addLocal(leaf.centerX + leaf.length / 2, panelYOffset - wallThickness / 2);
+            addLocal(leaf.centerX + leaf.length / 2, panelYOffset + wallThickness / 2);
+            addLocal(leaf.centerX - leaf.length / 2, panelYOffset + wallThickness / 2);
         }
     } else if (door.door_type === 'swing') {
         const isDoubleSwing = String(door.configuration || '').includes('double');

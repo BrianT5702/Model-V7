@@ -11,6 +11,7 @@ import {
   updatePresentationAoClip,
 } from './presentationPostFx';
 import { createWallMesh, createDoorMesh, planFaceOffsetUnit } from './meshUtils';
+import { updateDoorDistanceSkins } from './doorAppearance';
 import { ceilingInsetFromOuterFaceMm, cutLCeilingShiftAlongThicknessMm } from './ceilingLJoint';
 import {
   cutLRebateFacesPositiveZ,
@@ -23,7 +24,7 @@ import {
   buildProjectWallPanelsMap,
 } from '../panel/wallPanelCalculationUtils';
 import { THREE_CONFIG } from './threeConfig';
-import { createPanelSurfaceMaterial, disposeMaterialSafe, finishPanelSurfaceMesh } from './wallSurfaceTextures';
+import { createCementSurfaceMaterial, createPanelSurfaceMaterial, disposeMaterialSafe, finishCementSurfaceMesh, finishPanelSurfaceMesh } from './wallSurfaceTextures';
 import {
   createFatLineSegmentsFromEdgesGeometry,
   createFatLineSegmentsFromPositions,
@@ -39,6 +40,8 @@ import DoorRenderer from './components/DoorRenderer';
 import AnimationManager from './managers/AnimationManager';
 import RoomTourController from './roomTourController';
 import TourRoomLabelManager from './tourRoomLabels';
+import { createWarehouseRackGroup } from '../warehouse/createRackMesh';
+import { rackLocalPoint, rackWorldFrame, rackWorldPoint } from '../warehouse/rackSpecs';
 import { forwardWheelToScrollParent } from '../../utils/pointerUtils';
 
 const isThreeDebugEnabled = process.env.REACT_APP_DEBUG_THREE === 'true';
@@ -57,6 +60,13 @@ const debugWarn = (...args) => {
 const PL = THREE_CONFIG.PANEL_LINES;
 
 /** Draw a surface 4mm behind a coplanar wall so the wall panel wins, without cutting a gap. */
+function roomFloorKind(room) {
+  const type = String(room?.floor_type || '').trim().toLowerCase();
+  if (type === 'panel') return 'panel';
+  if (type === 'slab') return 'slab';
+  return 'none';
+}
+
 function keepSurfaceBehindWalls(material) {
   material.customProgramCacheKey = () => 'depth-behind-wall';
   material.onBeforeCompile = (shader) => {
@@ -353,6 +363,7 @@ export default class ThreeCanvas3D {
     calculateModelOffset(this);
     this.buildModel();
     applyExteriorCameraFrame(this);
+    this.focusWarehouseRack();
     fitMainLightShadows(this);
     setupPresentationPostFx(this);
     updatePresentationAoClip(this);
@@ -457,6 +468,7 @@ export default class ThreeCanvas3D {
       return;
     }
     this._disposed = true;
+    this.disposeWarehouseRacks();
 
     if (this._rafId != null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this._rafId);
@@ -773,6 +785,10 @@ getModelBounds() {
       cameraMoved = true;
     } else if (this.controls) {
       cameraMoved = this.controls.update() === true;
+      if (this.keepCameraOutOfRacks()) {
+        this.controls.update();
+        cameraMoved = true;
+      }
     }
     const tweening = typeof window !== 'undefined' && window.gsap?.globalTimeline?.isActive?.();
     const moving = Boolean(
@@ -786,6 +802,7 @@ getModelBounds() {
       return;
     }
     this._renderRequested = false;
+    updateDoorDistanceSkins(this);
     renderPresentationPostFx(this);
 
     if (this.isTourEngaged()) {
@@ -810,12 +827,14 @@ getModelBounds() {
       if (typeof this.onTourChange === 'function') {
         this.onTourChange(Boolean(started));
       }
+      this._renderRequested = true;
       return started;
     }
     this.roomTourController.deactivate();
     if (typeof this.onTourChange === 'function') {
       this.onTourChange(false);
     }
+    this._renderRequested = true;
     return true;
   }
 
@@ -846,6 +865,7 @@ getModelBounds() {
       this.project = project;
     }
     this.buildModel();
+    this.focusWarehouseRack();
     fitMainLightShadows(this);
     updatePresentationAoClip(this);
     this.freezeStaticScene();
@@ -875,6 +895,7 @@ getModelBounds() {
   // Method to rebuild the model
   buildModel() {
     try {
+      this.disposeWarehouseRacks();
       // Properly dispose of old geometries and materials before removing objects
       this.scene.traverse((object) => {
         if (object.userData?.isWall || object.userData?.isDoor || 
@@ -885,7 +906,7 @@ getModelBounds() {
 
           if (object.userData?.isWall) {
             object.traverse((child) => {
-              if (child === object || !(child.userData?.isCutLDetail || child.userData?.isWallLayerJoint)) return;
+              if (child === object || !(child.userData?.isCutLDetail || child.userData?.isWallLayerJoint || child.userData?.isStainlessJoint)) return;
               if (child.geometry) child.geometry.dispose();
               if (child.material) disposeMaterialSafe(child.material);
             });
@@ -934,6 +955,7 @@ getModelBounds() {
       
       // Add floor after ceilings are created
       this.addRoomSpecificFloors();
+      this.addWarehouseRacks();
       
       // Create panel division lines only if they're enabled
       if (this.showPanelLines) {
@@ -949,6 +971,7 @@ getModelBounds() {
       this.consolidateSceneFatLines();
       consolidateStaticMeshes(this.scene);
       consolidateDoorHardware(this.scene);
+      updateDoorDistanceSkins(this);
 
       // Update grid size to cover the entire model area
       this.updateGridSize();
@@ -965,6 +988,132 @@ getModelBounds() {
     } catch (error) {
       console.error('Error building model:', error);
     }
+  }
+
+  disposeWarehouseRacks() {
+    if (!this.scene) return;
+    const groups = [];
+    this.scene.traverse((object) => {
+      if (object.userData?.isRack) groups.push(object);
+    });
+    const seen = new Set();
+    groups.forEach((group) => {
+      group.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+        const materials = child.material
+          ? (Array.isArray(child.material) ? child.material : [child.material])
+          : [];
+        materials.forEach((material) => {
+          if (!material || seen.has(material)) return;
+          seen.add(material);
+          disposeMaterialSafe(material);
+        });
+      });
+      this.scene.remove(group);
+    });
+  }
+
+  /** Orbit camera stays outside the rack. The top face stops a move down into it. */
+  keepCameraOutOfRacks() {
+    const camera = this.camera;
+    const racks = this.project?.warehouse_racks || [];
+    if (!camera || !racks.length) return false;
+    const scale = this.scalingFactor;
+    const offset = this.modelOffset || { x: 0, z: 0 };
+    const rooms = this.project?.rooms || [];
+    const pad = 120 * scale;
+    let moved = false;
+    racks.forEach((rack) => {
+      const frame = rackWorldFrame(rack, scale, offset);
+      const room = rooms.find((item) => String(item.id) === String(rack.room));
+      const baseY = this.rackFloorY(room);
+      const topY = baseY + frame.height;
+      const local = rackLocalPoint(frame, camera.position.x, camera.position.z);
+      const halfL = frame.halfLength + pad;
+      const halfD = frame.halfDepth + pad;
+      const y = camera.position.y;
+      if (Math.abs(local.x) > halfL || Math.abs(local.z) > halfD) return;
+      if (y < baseY - pad || y > topY + pad) return;
+      const penX = halfL - Math.abs(local.x);
+      const penZ = halfD - Math.abs(local.z);
+      const penDown = y - (baseY - pad);
+      const penUp = (topY + pad) - y;
+      const penY = Math.min(penDown, penUp);
+      if (penY <= penX && penY <= penZ) {
+        camera.position.y = penDown <= penUp ? baseY - pad : topY + pad;
+      } else if (penX <= penZ) {
+        const nextX = (local.x >= 0 ? 1 : -1) * halfL;
+        const world = rackWorldPoint(frame, nextX, local.z);
+        camera.position.x = world.x;
+        camera.position.z = world.z;
+      } else {
+        const nextZ = (local.z >= 0 ? 1 : -1) * halfD;
+        const world = rackWorldPoint(frame, local.x, nextZ);
+        camera.position.x = world.x;
+        camera.position.z = world.z;
+      }
+      moved = true;
+    });
+    return moved;
+  }
+
+  rackFloorY(room) {
+    if (!room) return 0;
+    const base = (Number(room.base_elevation_mm) || 0) * this.scalingFactor;
+    const thickness = (Number(room.floor_thickness) || 0) * this.scalingFactor;
+    return base + thickness;
+  }
+
+  addWarehouseRacks() {
+    const racks = this.project?.warehouse_racks || [];
+    if (!racks.length) return;
+    const highlight = this.project?.warehouse_highlight;
+    const rooms = this.project?.rooms || [];
+    racks.forEach((rack) => {
+      const room = rooms.find((item) => String(item.id) === String(rack.room));
+      const guided = Boolean(highlight && String(highlight.rackId) === String(rack.id));
+      const group = createWarehouseRackGroup(this.THREE, rack, {
+        scale: this.scalingFactor,
+        modelOffset: this.modelOffset,
+        floorY: this.rackFloorY(room) + 0.03,
+        highlighted: guided,
+        highlightBay: guided ? highlight.bay : null,
+        highlightLevel: guided ? highlight.level : null,
+        highlightLabel: guided ? (highlight.label || rack.name) : '',
+      });
+      this.scene.add(group);
+    });
+  }
+
+  focusWarehouseRack() {
+    const highlight = this.project?.warehouse_highlight;
+    if (!highlight?.rackId || !this.controls) {
+      this._warehouseFocusKey = null;
+      return;
+    }
+    const key = `${highlight.rackId}:${highlight.level || ''}:${highlight.bay || ''}`;
+    if (this._warehouseFocusKey === key) return;
+    const rack = (this.project.warehouse_racks || []).find(
+      (item) => String(item.id) === String(highlight.rackId),
+    );
+    if (!rack) return;
+    this._warehouseFocusKey = key;
+    const scale = this.scalingFactor;
+    const room = (this.project.rooms || []).find((item) => String(item.id) === String(rack.room));
+    const floorY = this.rackFloorY(room);
+    const x = (Number(rack.position_x) || 0) * scale + this.modelOffset.x;
+    const z = (Number(rack.position_y) || 0) * scale + this.modelOffset.z;
+    const height = (Number(rack.height_mm) || 2000) * scale;
+    const depth = (Number(rack.width_mm) || 1000) * scale;
+    const theta = ((Number(rack.rotation_deg) || 0) * Math.PI) / 180;
+    const front = depth * 0.5 + Math.max(2.4, height * 0.35);
+    this.camera.position.set(
+      x + Math.sin(theta) * front,
+      floorY + Math.max(height * 0.65, 3),
+      z + Math.cos(theta) * front,
+    );
+    this.controls.target.set(x, floorY + Math.min(height * 0.45, 12), z);
+    this.controls.update();
   }
 
   // Update grid size dynamically based on model bounds
@@ -5581,7 +5730,8 @@ getModelBounds() {
             isFloor: true,
             roomId: room.id,
             roomName: room.room_name || `Room ${room.id}`,
-            thickness: roomFloorThickness
+            thickness: roomFloorThickness,
+            floorType: roomFloorKind(room),
           };
           
           this.scene.add(floorMesh);
@@ -5591,6 +5741,59 @@ getModelBounds() {
         console.error(`❌ Error creating floor for room ${room.id}:`, error);
       }
     });
+  }
+
+  // Panel rooms keep the ribbed panel finish. Slab rooms are cast cement.
+  // Any other floor type stays a plain surface, with no panel ribs.
+  createFloorSurfaceMaterials(floorKind) {
+    if (floorKind === 'panel') {
+      return {
+        top: createPanelSurfaceMaterial(this.THREE, this.renderer, {
+          side: this.THREE.FrontSide,
+        }),
+        under: createPanelSurfaceMaterial(this.THREE, this.renderer, {
+          side: this.THREE.FrontSide,
+        }),
+        side: new this.THREE.MeshStandardMaterial({
+          color: 0xe7e2da,
+          roughness: 0.9,
+          metalness: 0,
+          side: this.THREE.DoubleSide,
+        }),
+      };
+    }
+    if (floorKind === 'slab') {
+      return {
+        top: createCementSurfaceMaterial(this.THREE, this.renderer, {
+          side: this.THREE.FrontSide,
+        }),
+        under: createCementSurfaceMaterial(this.THREE, this.renderer, {
+          side: this.THREE.FrontSide,
+        }),
+        side: createCementSurfaceMaterial(this.THREE, this.renderer, {
+          side: this.THREE.DoubleSide,
+        }),
+      };
+    }
+    const floorCfg = THREE_CONFIG.MATERIALS.FLOOR;
+    const plain = () => new this.THREE.MeshStandardMaterial({
+      color: floorCfg.color,
+      roughness: floorCfg.roughness,
+      metalness: floorCfg.metalness,
+      envMapIntensity: floorCfg.envMapIntensity ?? 0.12,
+      side: this.THREE.FrontSide,
+    });
+    const side = plain();
+    side.side = this.THREE.DoubleSide;
+    return { top: plain(), under: plain(), side };
+  }
+
+  finishFloorSurfaceMesh(mesh, floorKind) {
+    if (floorKind === 'panel') {
+      finishPanelSurfaceMesh(this.THREE, mesh, this.renderer);
+    } else if (floorKind === 'slab') {
+      finishCementSurfaceMesh(this.THREE, mesh, this.renderer);
+    }
   }
 
   // Create room floor slab: bottom at y=0, top at y=floorThickness (expands upward)
@@ -5677,28 +5880,19 @@ getModelBounds() {
       sideGeometry.setAttribute('position', new this.THREE.BufferAttribute(new Float32Array(sidePositions), 3));
       sideGeometry.computeVertexNormals();
 
-      const material = createPanelSurfaceMaterial(this.THREE, this.renderer, {
-        side: this.THREE.FrontSide,
-      });
-      const underMaterial = createPanelSurfaceMaterial(this.THREE, this.renderer, {
-        side: this.THREE.FrontSide,
-      });
-      const sideMaterial = new this.THREE.MeshStandardMaterial({
-        color: 0xe7e2da,
-        roughness: 0.9,
-        metalness: 0,
-        side: this.THREE.DoubleSide,
-      });
+      const floorKind = roomFloorKind(room);
+      const { top: material, under: underMaterial, side: sideMaterial } = this.createFloorSurfaceMaterials(floorKind);
       keepSurfaceBehindWalls(material);
       keepSurfaceBehindWalls(underMaterial);
       keepSurfaceBehindWalls(sideMaterial);
       const floor = new this.THREE.Mesh(topGeometry, material);
-      finishPanelSurfaceMesh(this.THREE, floor, this.renderer);
+      this.finishFloorSurfaceMesh(floor, floorKind);
       floor.renderOrder = 0;
       const underside = new this.THREE.Mesh(bottomGeometry, underMaterial);
-      finishPanelSurfaceMesh(this.THREE, underside, this.renderer);
+      this.finishFloorSurfaceMesh(underside, floorKind);
       underside.renderOrder = 0;
       const edge = new this.THREE.Mesh(sideGeometry, sideMaterial);
+      if (floorKind === 'slab') this.finishFloorSurfaceMesh(edge, floorKind);
       edge.renderOrder = 0;
       floor.add(underside);
       floor.add(edge);
@@ -5911,14 +6105,19 @@ getModelBounds() {
       edgeGeometry.setAttribute('position', new this.THREE.BufferAttribute(new Float32Array(edgePositions), 3));
       edgeGeometry.computeVertexNormals();
       
-      const material = createPanelSurfaceMaterial(this.THREE, this.renderer, {
-        side: this.THREE.FrontSide,
-      });
+      const rooms = validRooms;
+      const floorKind = rooms.every((room) => roomFloorKind(room) === 'panel')
+        ? 'panel'
+        : (rooms.some((room) => roomFloorKind(room) === 'slab') ? 'slab' : 'none');
+      const surfaces = this.createFloorSurfaceMaterials(floorKind);
+      const material = surfaces.top;
+      disposeMaterialSafe(surfaces.under);
+      disposeMaterialSafe(surfaces.side);
       keepSurfaceBehindWalls(material);
       
-      // Ribs only on the top, so the outside of the walls does not show the floor panel
+      // Panel ribs only when every room is a panel floor
       const floor = new this.THREE.Mesh(topGeometry, material);
-      finishPanelSurfaceMesh(this.THREE, floor, this.renderer);
+      this.finishFloorSurfaceMesh(floor, floorKind);
       floor.renderOrder = 0;
       floor.name = 'floor';
       
@@ -5934,7 +6133,8 @@ getModelBounds() {
       // Store floor info in userData
       floor.userData = {
         isFloor: true,
-        thickness: floorThickness
+        thickness: floorThickness,
+        floorType: floorKind,
       };
       
       this.scene.add(floor);

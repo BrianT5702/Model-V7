@@ -15,6 +15,8 @@ from .models import (
     WallWindow,
     Intersection,
     CeilingZone,
+    WarehouseCatalogItem,
+    WarehouseRack,
 )
 
 
@@ -359,6 +361,145 @@ class WindowSerializer(serializers.ModelSerializer):
         if value < 0 or value > 1:
             raise serializers.ValidationError("Position Y must be between 0 and 1")
         return value
+
+
+class WarehouseCatalogItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WarehouseCatalogItem
+        fields = '__all__'
+        read_only_fields = ['created_at', 'updated_at']
+
+    def validate_name(self, value):
+        name = str(value or '').strip()
+        if not name:
+            raise serializers.ValidationError('Name is required')
+        return name
+
+    def validate_quantity(self, value):
+        if value < 0:
+            raise serializers.ValidationError('Quantity cannot be negative')
+        return value
+
+    def validate_stack_limit(self, value):
+        if value < 1:
+            raise serializers.ValidationError('Stack limit must be at least 1')
+        return value
+
+    def validate_length_mm(self, value):
+        if value is None:
+            return 0
+        if value < 0:
+            raise serializers.ValidationError('Length cannot be negative')
+        return value
+
+    def validate(self, attrs):
+        project = attrs.get('project') or getattr(self.instance, 'project', None)
+        room = attrs.get('room') if 'room' in attrs else getattr(self.instance, 'room', None)
+        if room is not None and project is not None and room.project_id != project.id:
+            raise serializers.ValidationError({'room': 'That room is not in this project.'})
+        rack = attrs.get('preferred_rack') if 'preferred_rack' in attrs else getattr(self.instance, 'preferred_rack', None)
+        if rack is not None and project is not None and rack.project_id != project.id:
+            raise serializers.ValidationError({'preferred_rack': 'That rack is not in this project.'})
+        if rack is not None and room is not None and rack.room_id != room.id:
+            raise serializers.ValidationError({'preferred_rack': 'Choose a rack in the same room.'})
+        return attrs
+
+
+class WarehouseRackSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WarehouseRack
+        fields = '__all__'
+        read_only_fields = ['created_at', 'updated_at']
+
+    def validate_length_mm(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Length must be greater than 0')
+        return value
+
+    def validate_width_mm(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Width must be greater than 0')
+        return value
+
+    def validate_height_mm(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Height must be greater than 0')
+        return value
+
+    def validate_bay_count(self, value):
+        if value < 1:
+            raise serializers.ValidationError('A rack needs at least one bay')
+        return value
+
+    def validate_bay_widths_mm(self, value):
+        if value in (None, ''):
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Column widths must be a list')
+        cleaned = []
+        for item in value:
+            try:
+                width = float(item)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError('Each column width must be a number')
+            if width <= 0:
+                raise serializers.ValidationError('Each column width must be greater than 0')
+            cleaned.append(width)
+        return cleaned
+
+    def validate_level_count(self, value):
+        if value < 1:
+            raise serializers.ValidationError('A rack needs at least one level')
+        return value
+
+    def validate_items(self, value):
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Items must be a list')
+        cleaned = []
+        for item in value:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get('name') or '').strip()
+            if not name:
+                continue
+            try:
+                level = int(item.get('level') or 1)
+            except (TypeError, ValueError):
+                level = 1
+            try:
+                bay = int(item.get('bay') or 1)
+            except (TypeError, ValueError):
+                bay = 1
+            try:
+                quantity = float(item.get('quantity') or 0)
+            except (TypeError, ValueError):
+                quantity = 0
+            cleaned.append({
+                'id': str(item.get('id') or ''),
+                'name': name[:120],
+                'level': max(1, level),
+                'bay': max(1, bay),
+                'quantity': quantity,
+                'unit': str(item.get('unit') or 'pcs')[:20],
+            })
+        return cleaned
+
+    def validate(self, attrs):
+        project = attrs.get('project') or getattr(self.instance, 'project', None)
+        room = attrs.get('room') if 'room' in attrs else getattr(self.instance, 'room', None)
+        if room is not None and project is not None and room.project_id != project.id:
+            raise serializers.ValidationError({'room': 'That room is not in this project.'})
+        widths = attrs.get('bay_widths_mm')
+        if widths is None and self.instance is not None:
+            widths = self.instance.bay_widths_mm or []
+        if widths:
+            attrs['bay_count'] = len(widths)
+            attrs['length_mm'] = sum(widths)
+            attrs['bay_width_mm'] = attrs['length_mm'] / len(widths)
+            attrs['bay_widths_mm'] = widths
+        return attrs
 
 
 class DoorSerializer(serializers.ModelSerializer):

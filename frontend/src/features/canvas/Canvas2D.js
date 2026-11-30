@@ -74,8 +74,6 @@ const Canvas2D = ({
     onNewWall, 
     onWallTypeSelect,
     wallThickness = 200,
-    deductCornerThickness = false,
-    onDeductCornerThicknessChange = null,
     autoSplitOnIntersect = true,
     wallHeight = 2800,
     innerFaceMaterial = 'PPGI',
@@ -2008,7 +2006,6 @@ const Canvas2D = ({
                         inner_face_thickness: innerFaceThickness,
                         outer_face_material: outerFaceMaterial,
                         outer_face_thickness: outerFaceThickness,
-                        deduct_corner_thickness: Boolean(deductCornerThickness),
                         auto_split: autoSplitOnIntersect !== false,
                         tip_to_tip: false,
                         tip_length: faceSide,
@@ -3653,9 +3650,6 @@ const Canvas2D = ({
             inner_face_thickness: innerFaceThickness,
             outer_face_material: outerFaceMaterial,
             outer_face_thickness: outerFaceThickness,
-            deduct_corner_thickness: Boolean(
-                pendingWallData?.deductCornerThickness ?? deductCornerThickness
-            ),
             auto_split: autoSplitOnIntersect !== false,
             tip_to_tip: false,
         };
@@ -3872,18 +3866,16 @@ const Canvas2D = ({
                         >
                             {showDoorList ? 'Hide door list' : 'Door list'}
                         </button>
-                        <button
-                            type="button"
-                            onClick={togglePlanFullscreen}
-                            className={`px-2 py-1 text-xs rounded-md border font-medium shrink-0 ${
-                                isPlanFullscreen
-                                    ? 'border-slate-800 bg-slate-800 text-white'
-                                    : 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800'
-                            }`}
-                            title={isPlanFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen wall plan'}
-                        >
-                            {isPlanFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-                        </button>
+                        {!isPlanFullscreen && (
+                            <button
+                                type="button"
+                                onClick={togglePlanFullscreen}
+                                className="px-2 py-1 text-xs rounded-md border font-medium shrink-0 border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
+                                title="Fullscreen wall plan"
+                            >
+                                Fullscreen
+                            </button>
+                        )}
                         {onToggleEditMode && (
                             <button
                                 type="button"
@@ -4572,29 +4564,6 @@ const Canvas2D = ({
                                 </span>
                             </label>
                         )}
-                        <label className="flex items-start gap-2 mb-3 text-sm text-gray-700 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                className="mt-1"
-                                checked={Boolean(pendingWallData.deductCornerThickness)}
-                                onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    setPendingWallData({
-                                        ...pendingWallData,
-                                        deductCornerThickness: checked,
-                                    });
-                                    if (typeof onDeductCornerThicknessChange === 'function') {
-                                        onDeductCornerThicknessChange(checked);
-                                    }
-                                }}
-                            />
-                            <span>
-                                Deduct new wall thickness from host at free corners
-                                <span className="block text-xs text-gray-500">
-                                    On when the PDF overall already includes this wall’s thickness. Leave off if the PDF excludes thickness.
-                                </span>
-                            </span>
-                        </label>
                         <div className="mb-4">
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                 {pendingWallData.axisSpanMode === 'horizontal'

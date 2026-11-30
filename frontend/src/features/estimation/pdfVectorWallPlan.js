@@ -17,7 +17,7 @@ import {
 } from '../canvas/drawing';
 import { planCeilingValueDedupKey, DIMENSION_CONFIG } from '../canvas/DimensionConfig';
 import { filterDimensions } from '../canvas/dimensionFilter';
-import { resolveDoorPlacement, doorLocalToWorld, getSlidePanelYOffset, getSectionalPlanSymbol, getDoorTagModelPoint, DOOR_TAG_RADIUS_MM } from '../canvas/doorPlacement';
+import { resolveDoorPlacement, doorLocalToWorld, getSlidePanelYOffset, getSlidePlanLeaves, getSlideArrowShape, getSectionalPlanSymbol, getDoorTagModelPoint, DOOR_TAG_RADIUS_MM } from '../canvas/doorPlacement';
 import { buildPerWallColorMap } from '../canvas/wallPlanColors';
 import { lineLiesOnSide1 } from '../canvas/wallFaceSides';
 import { buildDoorSchedule, doorMarkColor, isDoubleConfiguration } from '../door/doorSchedule';
@@ -1803,10 +1803,9 @@ export function drawVectorWallPlan(
                         if (door.door_type === 'slide') {
                             const thickness = doorThickness;
                             const panelYOffset = getSlidePanelYOffset(placement, thickness);
-                            const panelLength = isDouble ? doorWidth * 0.4 : doorWidth * 0.85;
                             const panelLineW = Math.max(0.35, lineWidth * 1.75);
 
-                            const drawSlidePanel = (offsetX, direction) => {
+                            const drawSlidePanel = (offsetX, panelLength, direction) => {
                                 const panelLocalX = offsetX;
                                 const panelLocalY = panelYOffset;
 
@@ -1827,52 +1826,28 @@ export function drawVectorWallPlan(
                                     const next = corners[(i + 1) % corners.length];
                                     doc.line(corners[i].x, corners[i].y, next.x, next.y);
                                 }
-                                if (isDouble) {
-                                    doc.line(corners[3].x, corners[3].y, corners[1].x, corners[1].y);
-                                }
 
-                                // Chevron arrow beside the panel (same layout as canvas)
-                                const arrowLocalY = isDouble ? panelYOffset + thickness * 1.15 : panelYOffset * 2;
-                                const arrowDir = direction === 'right' ? 1 : -1;
-                                const arrowStart = transformDoorPoint(panelLocalX - panelLength / 2, arrowLocalY);
-                                const arrowEnd = transformDoorPoint(panelLocalX + panelLength / 2, arrowLocalY);
-                                const shaftDx = arrowEnd.x - arrowStart.x;
-                                const shaftDy = arrowEnd.y - arrowStart.y;
-                                const shaftLen = Math.hypot(shaftDx, shaftDy) || 1;
-                                const ux = shaftDx / shaftLen;
-                                const uy = shaftDy / shaftLen;
-                                const px = -uy;
-                                const py = ux;
-                                // Small head — ~4 screen px on canvas; keep modest on PDF
-                                const head = Math.max(0.55, Math.min(0.95, shaftLen * 0.06));
-                                const tip = arrowDir === 1 ? arrowEnd : arrowStart;
-                                const along = arrowDir === 1 ? -1 : 1;
-                                const wingBaseX = tip.x + ux * along * head;
-                                const wingBaseY = tip.y + uy * along * head;
-                                const wing1 = { x: wingBaseX + px * head, y: wingBaseY + py * head };
-                                const wing2 = { x: wingBaseX - px * head, y: wingBaseY - py * head };
+                                // Filled arrow beside the panel. PDF pages are white, so the arrow stays black.
+                                const arrow = getSlideArrowShape(panelLength, thickness, panelYOffset, isDouble, direction);
+                                const toPage = (point) => transformDoorPoint(panelLocalX + point.x, panelLocalY + point.y);
+                                const tail = toPage(arrow.tail);
+                                const base = toPage(arrow.base);
+                                const tip = toPage(arrow.tip);
+                                const wing1 = toPage(arrow.wing1);
+                                const wing2 = toPage(arrow.wing2);
 
                                 doc.setDrawColor(0, 0, 0);
-                                doc.setLineWidth(Math.max(0.3, lineWidth * 1.5));
-                                doc.line(arrowStart.x, arrowStart.y, arrowEnd.x, arrowEnd.y);
-                                // Open V from tip (canvas path tip→wing1→wing2; PDF uses tip→each wing so no thick base blob)
-                                doc.line(tip.x, tip.y, wing1.x, wing1.y);
-                                doc.line(tip.x, tip.y, wing2.x, wing2.y);
+                                doc.setFillColor(0, 0, 0);
+                                doc.setLineWidth(Math.max(0.3, lineWidth * 1.35));
+                                doc.line(tail.x, tail.y, base.x, base.y);
+                                doc.triangle(tip.x, tip.y, wing1.x, wing1.y, wing2.x, wing2.y, 'F');
                                 doc.setDrawColor(strokeColor[0], strokeColor[1], strokeColor[2]);
                                 doc.setLineWidth(lineWidth);
                             };
 
-                            if (!isDouble) {
-                                drawSlidePanel(0, door.slide_direction || 'right');
-                            } else {
-                                const meetA = transformDoorPoint(0, -thickness);
-                                const meetB = transformDoorPoint(0, thickness * 1.6);
-                                doc.setDrawColor(doorColor[0], doorColor[1], doorColor[2]);
-                                doc.setLineWidth(lineWidth * 1.4);
-                                doc.line(meetA.x, meetA.y, meetB.x, meetB.y);
-                                drawSlidePanel(-doorWidth * 0.26, 'left');
-                                drawSlidePanel(doorWidth * 0.26, 'right');
-                            }
+                            getSlidePlanLeaves(door).forEach((leaf) => {
+                                drawSlidePanel(leaf.centerX, leaf.length, leaf.direction);
+                            });
                         }
 
                         if (mark) {

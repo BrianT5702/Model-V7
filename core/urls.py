@@ -37,6 +37,8 @@ from .views import (
     CeilingZoneViewSet,
     StoreyViewSet,
     PlanAnnotationViewSet,
+    WarehouseRackViewSet,
+    WarehouseCatalogItemViewSet,
     csrf_token_view,
 )
 
@@ -57,6 +59,8 @@ router.register(r'wall-windows', WallWindowViewSet, basename='wall-window')  # N
 router.register(r'intersections', IntersectionViewSet, basename='intersection')  # New endpoint for intersections
 router.register(r'storeys', StoreyViewSet, basename='storey')
 router.register(r'plan-annotations', PlanAnnotationViewSet, basename='plan-annotation')
+router.register(r'warehouse-racks', WarehouseRackViewSet, basename='warehouse-rack')
+router.register(r'warehouse-catalog', WarehouseCatalogItemViewSet, basename='warehouse-catalog')
 
 # Define urlpatterns
 urlpatterns = [

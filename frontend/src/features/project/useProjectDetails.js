@@ -11,8 +11,6 @@ import {
   getStoreyElevationMm,
   validateWallsForMerge,
   getWallMergePairIds,
-  compensateExteriorCornerThickness,
-  estimateWallsPlanCenter,
 } from './projectUtils';
 import { normalizeWallCoordinates, clearDimensionPlacementMemory, seatTipToTipOppositeJoin, tipToTipExtraMm, faceSideCodeForSegment } from '../canvas/drawing';
 import { doPolygonsOverlap } from '../canvas/utils';
@@ -48,9 +46,6 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
   const [projectCalculatedHeight, setProjectCalculatedHeight] = useState(0);
   const [selectedWallType, setSelectedWallType] = useState('wall');
   const [wallThickness, setWallThickness] = useState(200);
-  // When true: at free exterior corners, shorten the host by the new wall's thickness
-  // (PDF outer/overall dims that include this wall). Off when PDF already excludes thickness.
-  const [deductCornerThickness, setDeductCornerThickness] = useState(false);
   // When false, crossing walls are left intact (no mid-body / crossing splits).
   const [autoSplitOnIntersect, setAutoSplitOnIntersect] = useState(true);
   const [wallHeight, setWallHeight] = useState(2800);
@@ -67,12 +62,16 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
   const [showDoorManager, setShowDoorManager] = useState(false);
   const [doors, setDoors] = useState([]);
   const [filteredDoors, setFilteredDoors] = useState([]);
+  const [warehouseRacks, setWarehouseRacks] = useState([]);
+  const [warehouseHighlight, setWarehouseHighlight] = useState(null);
   const wallsRef = useRef(walls);
   const roomsRef = useRef(rooms);
   const doorsRef = useRef(doors);
   const jointsRef = useRef(joints);
   const storeysRef = useRef(storeys);
   const projectRef = useRef(project);
+  const warehouseRacksRef = useRef(warehouseRacks);
+  const warehouseHighlightRef = useRef(warehouseHighlight);
   const showPanelLinesRef = useRef(true);
   wallsRef.current = walls;
   roomsRef.current = rooms;
@@ -80,6 +79,8 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
   jointsRef.current = joints;
   storeysRef.current = storeys;
   projectRef.current = project;
+  warehouseRacksRef.current = warehouseRacks;
+  warehouseHighlightRef.current = warehouseHighlight;
   const historySyncInFlightRef = useRef(false);
   const historySyncTimerRef = useRef(null);
   const historyTargetSnapshotRef = useRef(null);
@@ -135,6 +136,27 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
   useEffect(() => {
     doorsRef.current = doors;
   }, [doors]);
+
+  useEffect(() => {
+    if (!projectId) {
+      setWarehouseRacks([]);
+      return undefined;
+    }
+    let cancelled = false;
+    api.get(`/warehouse-racks/?project=${projectId}`)
+      .then((response) => {
+        if (!cancelled) {
+          const rows = Array.isArray(response.data) ? response.data : [];
+          setWarehouseRacks(rows);
+        }
+      })
+      .catch((error) => {
+        console.warn('Could not load warehouse racks:', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   useEffect(() => {
     api.get('/csrf-token/').catch((error) => {
@@ -1770,6 +1792,8 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
           ...currentProject,
           storeys: storeysRef.current || [],
           rooms: roomsForModel,
+          warehouse_racks: warehouseRacksRef.current || [],
+          warehouse_highlight: warehouseHighlightRef.current,
         } : null;
         const threeCanvas = new ThreeCanvas3D(
           'three-canvas-container',
@@ -1837,11 +1861,13 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
       const projectWithData = project ? {
         ...project,
         storeys: storeys || [],
-        rooms: rooms || []
+        rooms: rooms || [],
+        warehouse_racks: warehouseRacks,
+        warehouse_highlight: warehouseHighlight,
       } : null;
       threeCanvasInstance.current.updateData(walls, joints, doors, projectWithData);
     }
-  }, [is3DView, walls, joints, doors, project, storeys, rooms]);
+  }, [is3DView, walls, joints, doors, project, storeys, rooms, warehouseRacks, warehouseHighlight]);
 
   // Sync panel lines visibility with 3D canvas
   useEffect(() => {
@@ -3297,22 +3323,6 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
     startPoint = normalizedCoords.startPoint;
     endPoint = normalizedCoords.endPoint;
 
-    // Optional corner compensation: shorten free host by new wall thickness so PDF
-    // outer/overall dims stay correct. Off by default — many PDFs already exclude thickness.
-    // When enabled, preserves the new wall's direction + length (no H/V tilt).
-    const cornerCompensation =
-      wallProps.deduct_corner_thickness === true
-        ? compensateExteriorCornerThickness({
-            startPoint,
-            endPoint,
-            newThickness: wallProps.thickness,
-            walls: wallsOnSameStorey,
-            center: estimateWallsPlanCenter(wallsOnSameStorey),
-          })
-        : { startPoint, endPoint, hostUpdates: [] };
-    startPoint = cornerCompensation.startPoint;
-    endPoint = cornerCompensation.endPoint;
-
     // New walls are tip-to-tip. A join on the opposite side of an earlier
     // tip-to-tip wall pulls that face in by one thickness. Already-drawn
     // walls are not tip-to-tip, so they stay put.
@@ -3328,9 +3338,6 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
     endPoint = tipSeat.endPoint;
 
     const hostCornerById = new Map();
-    for (const update of cornerCompensation.hostUpdates || []) {
-      hostCornerById.set(update.wall.id, update);
-    }
     for (const update of tipSeat.hostUpdates || []) {
       hostCornerById.set(update.wall.id, update);
     }
@@ -4178,8 +4185,6 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
     setSelectedWallType,
     wallThickness,
     setWallThickness,
-    deductCornerThickness,
-    setDeductCornerThickness,
     autoSplitOnIntersect,
     setAutoSplitOnIntersect,
     wallHeight,
@@ -4208,6 +4213,10 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
     doors,
     setDoors,
     filteredDoors,
+    warehouseRacks,
+    setWarehouseRacks,
+    warehouseHighlight,
+    setWarehouseHighlight,
     planAnnotations,
     filteredPlanAnnotations,
     annotationIdRemap,

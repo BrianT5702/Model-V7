@@ -50,8 +50,8 @@ export function drawCaptureWatermark(ctx, width, height) {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.lineWidth = stroke;
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
 
     ctx.translate(width / 2, height / 2);
     ctx.rotate(angle);

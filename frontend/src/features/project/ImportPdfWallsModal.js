@@ -3,8 +3,8 @@ import ModalOverlay from '../../components/ModalOverlay';
 import api from '../../api/api';
 
 /**
- * Import a United Panel PDF / DWG / DXF floor plan into an existing project.
- * Preview → confirm creates walls, doors, rooms, and corner joints.
+ * Import a United Panel DWG / DXF floor plan into an existing project.
+ * Preview → confirm creates walls and corner joints.
  */
 export default function ImportPdfWallsModal({
     projectId,
@@ -16,7 +16,6 @@ export default function ImportPdfWallsModal({
     const fileInputRef = useRef(null);
     const [file, setFile] = useState(null);
     const [preview, setPreview] = useState(null);
-    const [pageIndex, setPageIndex] = useState(0);
     const [regionIndex, setRegionIndex] = useState(0);
     const [replaceExisting, setReplaceExisting] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -24,12 +23,9 @@ export default function ImportPdfWallsModal({
 
     if (!open) return null;
 
-    const isCad = /\.(dwg|dxf)$/i.test(file?.name || '');
-
     const reset = () => {
         setFile(null);
         setPreview(null);
-        setPageIndex(0);
         setRegionIndex(0);
         setReplaceExisting(false);
         setBusy(false);
@@ -45,6 +41,11 @@ export default function ImportPdfWallsModal({
 
     const runParse = async (selectedFile, confirm) => {
         if (!selectedFile || !projectId) return;
+        const lowerName = (selectedFile.name || '').toLowerCase();
+        if (!lowerName.endsWith('.dwg') && !lowerName.endsWith('.dxf')) {
+            setError('Import accepts DWG and DXF files.');
+            return;
+        }
         setBusy(true);
         setError('');
         try {
@@ -52,7 +53,6 @@ export default function ImportPdfWallsModal({
             form.append('file', selectedFile);
             form.append('confirm', confirm ? 'true' : 'false');
             form.append('replace_existing', replaceExisting ? 'true' : 'false');
-            form.append('page_index', String(pageIndex));
             form.append('region_index', String(regionIndex));
             if (storeyId != null) form.append('storey', String(storeyId));
 
@@ -91,17 +91,30 @@ export default function ImportPdfWallsModal({
     const intersections = preview?.intersections || [];
     const wallDims = preview?.dimensions?.wall || [];
     const panelHints = preview?.panel_hints || preview?.dimensions?.panel || [];
-    const pageCount = preview?.page_count || 1;
     const regions = preview?.regions || [];
 
     return (
         <ModalOverlay className="bg-black/50 flex items-center justify-center z-[12000] p-4">
-            <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col relative">
+                {busy && (
+                    <div className="absolute inset-0 z-10 bg-white/90 flex flex-col items-center justify-center px-8 text-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-blue-600 mb-4" />
+                        <h3 className="text-lg font-semibold text-gray-900">
+                            {preview ? 'Importing plan' : 'Reading plan'}
+                        </h3>
+                        <p className="text-sm text-gray-600 mt-2">
+                            {file?.name || 'plan'}
+                        </p>
+                        <p className="text-sm text-gray-600 mt-2">
+                            Large drawings can take a minute. This screen stays up until it finishes.
+                        </p>
+                    </div>
+                )}
                 <div className="px-5 py-4 border-b border-gray-200">
-                    <h3 className="text-lg font-semibold text-gray-900">Import plan from PDF / DWG</h3>
+                    <h3 className="text-lg font-semibold text-gray-900">Import plan from DWG / DXF</h3>
                     <p className="text-sm text-gray-600 mt-1">
-                        DWG/DXF uses CAD wall layers (recommended). PDF extracts wall outlines when layers
-                        are not available. Doors, rooms, and joints are created when detected.
+                        Walls are read from the CAD wall layers. Joints are created when detected.
+                        Add rooms in the project.
                     </p>
                 </div>
 
@@ -110,7 +123,7 @@ export default function ImportPdfWallsModal({
                         <input
                             ref={fileInputRef}
                             type="file"
-                            accept=".pdf,.dwg,.dxf,application/pdf,image/vnd.dwg,application/dxf"
+                            accept=".dwg,.dxf,image/vnd.dwg,application/dxf"
                             className="block w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-3
                                 file:rounded-md file:border-0 file:bg-blue-50 file:text-blue-700
                                 hover:file:bg-blue-100"
@@ -118,33 +131,11 @@ export default function ImportPdfWallsModal({
                                 const next = e.target.files?.[0] || null;
                                 setFile(next);
                                 setPreview(null);
-                                setPageIndex(0);
                                 setRegionIndex(0);
                                 setError('');
                             }}
                         />
                     </div>
-
-                    {!isCad && (pageCount > 1 || preview) && (
-                        <label className="flex items-center gap-2 text-sm text-gray-700">
-                            Page
-                            <select
-                                className="border border-gray-300 rounded-md px-2 py-1"
-                                value={pageIndex}
-                                disabled={busy}
-                                onChange={(e) => {
-                                    setPageIndex(Number(e.target.value) || 0);
-                                    setPreview(null);
-                                }}
-                            >
-                                {Array.from({ length: Math.max(pageCount, pageIndex + 1) }, (_, i) => (
-                                    <option key={i} value={i}>
-                                        {i + 1}{pageCount > 1 ? ` / ${pageCount}` : ''}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    )}
 
                     {regions.length > 1 && (
                         <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -174,7 +165,7 @@ export default function ImportPdfWallsModal({
                             onChange={(e) => setReplaceExisting(e.target.checked)}
                             disabled={busy}
                         />
-                        Replace existing walls, doors, rooms, and joints when confirming
+                        Replace existing walls, doors, and joints when confirming
                     </label>
 
                     {error && (

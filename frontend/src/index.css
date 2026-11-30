@@ -433,6 +433,124 @@ html.dark .plan-fullscreen-edit-btn.is-active {
   color: white;
 }
 
+/* Tool settings stay in the top bar. The plan keeps the full viewport. */
+.plan-fullscreen-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 8px;
+  overflow-x: auto;
+  color: rgb(51 65 85);
+}
+
+.plan-fullscreen-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plan-fullscreen-options select,
+.plan-fullscreen-options input[type="number"] {
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgb(203 213 225);
+  background: white;
+  color: rgb(15 23 42);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 6px;
+}
+
+.plan-fullscreen-options select {
+  max-width: 7.5rem;
+}
+
+.plan-fullscreen-options input[type="number"] {
+  width: 4.5rem;
+}
+
+.plan-fs-opt-chip,
+.plan-fs-opt-text,
+.plan-fs-opt-cancel {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.plan-fs-opt-chip,
+.plan-fs-opt-cancel {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgb(203 213 225);
+  background: white;
+  color: rgb(51 65 85);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.plan-fs-opt-chip.is-on {
+  border-color: rgb(37 99 235);
+  background: rgb(37 99 235);
+  color: white;
+}
+
+.plan-fs-opt-text {
+  font-size: 11px;
+  color: rgb(100 116 139);
+}
+
+.plan-fs-opt-cancel {
+  margin-left: auto;
+  border-color: rgb(220 38 38);
+  background: rgb(220 38 38);
+  color: white;
+}
+
+.plan-fs-opt-action {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgb(22 163 74);
+  background: rgb(22 163 74);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+html.dark .plan-fullscreen-options {
+  color: rgb(226 232 240);
+}
+
+html.dark .plan-fullscreen-options select,
+html.dark .plan-fullscreen-options input[type="number"] {
+  border-color: rgb(71 85 105);
+  background: rgb(15 23 42);
+  color: rgb(226 232 240);
+  color-scheme: dark;
+}
+
+html.dark .plan-fs-opt-chip {
+  border-color: rgb(71 85 105);
+  background: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+
+html.dark .plan-fs-opt-chip.is-on {
+  border-color: rgb(37 99 235);
+  background: rgb(37 99 235);
+  color: white;
+}
+
+html.dark .plan-fs-opt-text {
+  color: rgb(148 163 184);
+}
+
 @media (min-width: 640px) {
   .canvas-container {
     min-height: 600px;

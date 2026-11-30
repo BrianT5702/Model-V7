@@ -1,14 +1,42 @@
-import React, { useRef, useState } from 'react';
-import { FaFilePdf } from 'react-icons/fa';
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FaFile } from 'react-icons/fa';
 import api from '../../api/api';
 import ProjectFolderAssignStep from './ProjectFolderAssignStep';
 import {
     UNCATEGORIZED_KEY,
+    buildProjectPath,
     folderKeyToId,
     getFolderPath,
     getNextListOrder,
     mergeProjectFolderMeta,
 } from './projectFolderUtils';
+
+const IMPORT_PHASE_LABEL = {
+    upload: 'Sending the drawing',
+    read: 'Reading the wall lines',
+    build: 'Building walls and joints',
+    open: 'Opening the project',
+};
+
+function formatFileSize(bytes) {
+    const size = Number(bytes) || 0;
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function nameFromDrawing(fileName) {
+    return (fileName || '')
+        .replace(/\.(dwg|dxf)$/i, '')
+        .replace(/[_-]+/g, ' ')
+        .trim();
+}
+
+function isDrawingFile(file) {
+    const lowerName = (file?.name || '').toLowerCase();
+    return lowerName.endsWith('.dwg') || lowerName.endsWith('.dxf');
+}
 
 const CreateProject = ({
     projects = [],
@@ -35,9 +63,24 @@ const CreateProject = ({
     const [dbConnectionError, setDbConnectionError] = useState(false);
     const [projectCreateError, setProjectCreateError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [createMode, setCreateMode] = useState('blank');
+    const [importFile, setImportFile] = useState(null);
+    const [importDragOver, setImportDragOver] = useState(false);
+    const [importError, setImportError] = useState('');
     const [isImporting, setIsImporting] = useState(false);
-    const [pdfPageIndex, setPdfPageIndex] = useState(0);
-    const pdfInputRef = useRef(null);
+    const [importFileName, setImportFileName] = useState('');
+    const [importPhase, setImportPhase] = useState('upload');
+    const [importElapsed, setImportElapsed] = useState(0);
+    const planInputRef = useRef(null);
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        if (!isImporting) return undefined;
+        const timer = window.setInterval(() => {
+            setImportElapsed((seconds) => seconds + 1);
+        }, 1000);
+        return () => window.clearInterval(timer);
+    }, [isImporting]);
 
     const targetFolderLabel = targetFolderKey != null
         ? getFolderPath(targetFolderKey, folders)
@@ -119,6 +162,22 @@ const CreateProject = ({
         finishWithFolder(UNCATEGORIZED_KEY);
     };
 
+    const openImportedProject = async (project) => {
+        updateProjectInList(project);
+        let folderKey = UNCATEGORIZED_KEY;
+        if (foldersAvailable && targetFolderKey != null) {
+            folderKey = targetFolderKey;
+            try {
+                const updated = await assignProjectToFolder(project, folderKey);
+                updateProjectInList(updated);
+                onFolderAssigned?.(folderKey);
+            } catch (error) {
+                console.error('Folder assign after import failed:', error);
+            }
+        }
+        navigate(buildProjectPath(project.id, folderKey));
+    };
+
     const handleAssignConfirm = async () => {
         if (!createdProject) return;
         setIsAssigning(true);
@@ -145,6 +204,10 @@ const CreateProject = ({
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (createMode === 'import') {
+            await startImport();
+            return;
+        }
 
         const width = parseFloat(formData.width);
         const length = parseFloat(formData.length);
@@ -187,39 +250,53 @@ const CreateProject = ({
         }
     };
 
-    const handleImportClick = () => {
-        const name = (formData.name || '').trim();
-        if (!name) {
-            setProjectCreateError('Enter a project name before importing a plan.');
-            setTimeout(() => setProjectCreateError(''), 5000);
+    const acceptPlanFile = (file) => {
+        if (!file) return;
+        if (!isDrawingFile(file)) {
+            setImportError('Use a DWG or DXF file.');
             return;
         }
-        pdfInputRef.current?.click();
+        setImportFile(file);
+        setImportError('');
+        setFormData((prev) => {
+            if ((prev.name || '').trim()) return prev;
+            const suggested = nameFromDrawing(file.name);
+            return suggested ? { ...prev, name: suggested } : prev;
+        });
     };
 
-    const handlePdfSelected = async (e) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        if (!file) return;
+    const startImport = async () => {
+        const file = importFile;
+        if (!file) {
+            setImportError('Choose a DWG or DXF file.');
+            return;
+        }
+        if (!isDrawingFile(file)) {
+            setImportError('Use a DWG or DXF file.');
+            return;
+        }
 
         const name = (formData.name || '').trim();
         if (!name) {
-            setProjectCreateError('Enter a project name before importing a plan.');
-            setTimeout(() => setProjectCreateError(''), 5000);
+            setImportError('Enter a project name.');
             return;
         }
 
         setIsImporting(true);
+        setImportPhase('upload');
+        setImportElapsed(0);
+        setImportFileName(file.name || 'plan');
+        setImportError('');
         setProjectCreateError('');
+        let opened = false;
         try {
             const body = new FormData();
             body.append('name', name);
             body.append('file', file);
-            body.append('page_index', String(pdfPageIndex || 0));
             body.append('region_index', '0');
             const response = await api.post('projects/import-from-pdf/', body, {
                 headers: { 'Content-Type': 'multipart/form-data' },
-                timeout: 180000, // large CAD + conversion often exceed 30s
+                timeout: 180000,
             });
             const meta = response.data?.import_meta;
             if (meta) {
@@ -231,37 +308,108 @@ const CreateProject = ({
                 ];
                 console.info('Plan import:', meta.dialect, parts.join(', '));
             }
-            await finalizeCreatedProject(response.data);
+            setImportPhase('open');
+            await openImportedProject(response.data);
+            opened = true;
         } catch (error) {
             console.error('Error importing project from plan file:', error);
             if (isDatabaseConnectionError(error)) {
                 showDatabaseError();
             } else if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')) {
-                setProjectCreateError(
-                    'Import timed out. Large drawings can take 1–3 minutes — try again, or check if the project already appeared in the list (same name cannot be imported twice).'
+                setImportError(
+                    'Import timed out. Large drawings can take 1–3 minutes. Try again, or check whether the project already appeared in the list.'
                 );
             } else if (error.response?.data?.name) {
                 const nameErr = Array.isArray(error.response.data.name)
                     ? error.response.data.name[0]
                     : error.response.data.name;
-                setProjectCreateError(`Error: ${nameErr}`);
+                setImportError(String(nameErr));
             } else if (error.response?.data?.error) {
-                setProjectCreateError(`Error: ${error.response.data.error}`);
+                setImportError(String(error.response.data.error));
             } else {
-                setProjectCreateError('Failed to import walls from plan file. Please try again.');
+                setImportError('The drawing could not be imported. Try again.');
             }
-            setTimeout(() => setProjectCreateError(''), 8000);
         } finally {
-            setIsImporting(false);
+            if (!opened) {
+                setIsImporting(false);
+                setImportFileName('');
+                setImportPhase('upload');
+                setImportElapsed(0);
+            }
         }
     };
 
+    const shownPhase = importPhase === 'open'
+        ? 'open'
+        : importElapsed < 4
+            ? 'upload'
+            : importElapsed < 20
+                ? 'read'
+                : 'build';
+    const importProgress = shownPhase === 'open'
+        ? 100
+        : Math.min(88, Math.round(100 * (1 - Math.exp(-importElapsed / 28))));
+    const elapsedLabel = `${Math.floor(importElapsed / 60)}:${String(importElapsed % 60).padStart(2, '0')}`;
+    const phaseOrder = ['upload', 'read', 'build', 'open'];
+    const shownIndex = phaseOrder.indexOf(shownPhase);
+
     return (
         <div className="max-w-4xl mx-auto bg-white p-8 rounded-2xl shadow-xl border border-gray-100 relative">
+            {isImporting && (
+                <div className="fixed inset-0 z-[20000] bg-gray-900/60 flex items-center justify-center p-6">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full px-8 py-8">
+                        <div className="flex items-center gap-4">
+                            <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-blue-600 shrink-0" />
+                            <div className="min-w-0">
+                                <h3 className="text-xl font-bold text-gray-900">Importing plan</h3>
+                                <p className="text-sm font-medium text-gray-800 truncate">{importFileName}</p>
+                            </div>
+                        </div>
+                        <div className="mt-6 h-2 rounded-full bg-gray-100 overflow-hidden">
+                            <div
+                                className="h-full bg-blue-600 transition-all duration-700"
+                                style={{ width: `${importProgress}%` }}
+                            />
+                        </div>
+                        <p className="mt-3 text-sm font-medium text-gray-900">
+                            {IMPORT_PHASE_LABEL[shownPhase]}
+                        </p>
+                        <ol className="mt-4 space-y-2">
+                            {phaseOrder.map((phase, index) => {
+                                const done = index < shownIndex;
+                                const current = index === shownIndex;
+                                return (
+                                    <li key={phase} className="flex items-center gap-2 text-sm">
+                                        <span
+                                            className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold ${
+                                                done
+                                                    ? 'bg-blue-600 text-white'
+                                                    : current
+                                                        ? 'bg-blue-100 text-blue-700 ring-2 ring-blue-600'
+                                                        : 'bg-gray-100 text-gray-400'
+                                            }`}
+                                        >
+                                            {done ? '✓' : index + 1}
+                                        </span>
+                                        <span className={current ? 'text-gray-900 font-medium' : done ? 'text-gray-600' : 'text-gray-400'}>
+                                            {IMPORT_PHASE_LABEL[phase]}
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                        <p className="mt-4 text-xs text-gray-500">
+                            {elapsedLabel} elapsed. Large drawings can take a minute. This stays up until the project opens.
+                        </p>
+                    </div>
+                </div>
+            )}
+
             {onClose && (
                 <button
                     type="button"
                     onClick={onClose}
+                    disabled={isImporting}
                     className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
                 >
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -314,6 +462,35 @@ const CreateProject = ({
                     )}
 
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        <div className="grid grid-cols-2 rounded-lg bg-gray-100 p-1">
+                            <button
+                                type="button"
+                                onClick={() => setCreateMode('blank')}
+                                disabled={isImporting}
+                                className={`rounded-md px-3 py-2 text-sm font-medium ${
+                                    createMode === 'blank'
+                                        ? 'bg-white text-gray-900 shadow-sm'
+                                        : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                            >
+                                Blank project
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setCreateMode('import')}
+                                disabled={isImporting}
+                                className={`rounded-md px-3 py-2 text-sm font-medium ${
+                                    createMode === 'import'
+                                        ? 'bg-white text-gray-900 shadow-sm'
+                                        : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                            >
+                                Import drawing
+                            </button>
+                        </div>
+
+                        {createMode === 'blank' ? (
+                            <>
                         <div className="flex gap-6">
                             <div className="flex-1">
                                 <label className="block text-sm font-medium text-gray-700">Project Name</label>
@@ -395,61 +572,115 @@ const CreateProject = ({
                                 {isSubmitting ? 'Creating...' : 'Create Project'}
                             </button>
                         </div>
-
-                        <div className="relative py-1">
-                            <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                                <div className="w-full border-t border-gray-200" />
-                            </div>
-                            <div className="relative flex justify-center">
-                                <span className="bg-white px-3 text-xs text-gray-500 uppercase tracking-wide">
-                                    or import from plan
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3">
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                <div>
-                                    <p className="text-sm font-medium text-gray-700">
-                                        Import from DWG / DXF / PDF
-                                    </p>
-                                    <p className="text-xs text-gray-600 mt-0.5">
-                                        DWG and DXF are drawn from the wall layers. PDF still works for older sheets.
-                                        Enter the project name above, then choose the file.
-                                    </p>
-                                    <label className="mt-2 inline-flex items-center gap-2 text-xs text-gray-700">
-                                        PDF page
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            value={(pdfPageIndex || 0) + 1}
-                                            onChange={(e) => {
-                                                const page = Math.max(1, parseInt(e.target.value, 10) || 1);
-                                                setPdfPageIndex(page - 1);
-                                            }}
-                                            disabled={isImporting || isSubmitting}
-                                            className="w-16 rounded border border-gray-300 px-2 py-1"
-                                        />
-                                    </label>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={handleImportClick}
-                                    disabled={isImporting || isSubmitting}
-                                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-100 disabled:opacity-60 shrink-0"
+                            </>
+                        ) : (
+                            <div className="space-y-4">
+                                <div
+                                    onDragOver={(event) => {
+                                        event.preventDefault();
+                                        setImportDragOver(true);
+                                    }}
+                                    onDragLeave={() => setImportDragOver(false)}
+                                    onDrop={(event) => {
+                                        event.preventDefault();
+                                        setImportDragOver(false);
+                                        acceptPlanFile(event.dataTransfer.files?.[0]);
+                                    }}
+                                    className={`rounded-xl border-2 border-dashed px-4 py-5 ${
+                                        importDragOver
+                                            ? 'border-blue-500 bg-blue-50'
+                                            : 'border-gray-300 bg-gray-50'
+                                    }`}
                                 >
-                                    <FaFilePdf className="w-4 h-4" />
-                                    {isImporting ? 'Importing…' : 'Import plan'}
-                                </button>
+                                    {importFile ? (
+                                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <FaFile className="w-5 h-5 text-blue-600 shrink-0" />
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-medium text-gray-900 truncate">{importFile.name}</p>
+                                                    <p className="text-xs text-gray-500">{formatFileSize(importFile.size)} · DWG / DXF</p>
+                                                </div>
+                                            </div>
+                                            <div className="flex gap-2 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => planInputRef.current?.click()}
+                                                    className="px-3 py-1.5 text-sm rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                                >
+                                                    Change
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setImportFile(null);
+                                                        setImportError('');
+                                                    }}
+                                                    className="px-3 py-1.5 text-sm rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => planInputRef.current?.click()}
+                                            className="w-full py-6 text-center"
+                                        >
+                                            <FaFile className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+                                            <p className="text-sm font-medium text-gray-800">
+                                                Drop a DWG or DXF here, or click to browse
+                                            </p>
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                Walls are read from the CAD wall layers.
+                                            </p>
+                                        </button>
+                                    )}
+                                    <input
+                                        ref={planInputRef}
+                                        type="file"
+                                        accept=".dwg,.dxf,image/vnd.dwg,application/dxf"
+                                        className="hidden"
+                                        onChange={(event) => {
+                                            acceptPlanFile(event.target.files?.[0]);
+                                            event.target.value = '';
+                                        }}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Project name</label>
+                                    <input
+                                        type="text"
+                                        name="name"
+                                        placeholder="Project name"
+                                        value={formData.name}
+                                        onChange={handleChange}
+                                        className="mt-1 block w-full rounded-md border border-gray-300 px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    />
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        The drawing sets the site size. Add rooms after the project opens.
+                                    </p>
+                                </div>
+
+                                {importError && (
+                                    <div className="rounded-md border border-red-200 bg-red-50 text-red-700 text-sm px-3 py-2">
+                                        {importError}
+                                    </div>
+                                )}
+
+                                <div className="flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={startImport}
+                                        disabled={isImporting || isSubmitting || !importFile}
+                                        className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition disabled:opacity-60"
+                                    >
+                                        Import and open
+                                    </button>
+                                </div>
                             </div>
-                            <input
-                                ref={pdfInputRef}
-                                type="file"
-                                accept=".pdf,.dwg,.dxf,application/pdf"
-                                className="hidden"
-                                onChange={handlePdfSelected}
-                            />
-                        </div>
+                        )}
                     </form>
                 </>
             )}

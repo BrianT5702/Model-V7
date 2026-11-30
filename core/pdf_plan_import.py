@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+from collections import defaultdict
 from typing import Any
 
 from .pdf_wall_import import (
@@ -87,16 +88,14 @@ def extract_plan_from_pdf_bytes(pdf_bytes: bytes, page_index: int = 0) -> dict[s
 
     specs = _parse_door_specs(page_text, ocr_labels)
     doors = _infer_doors(walls, specs, door_markers, height_mm, thickness_mm, dialect)
-    rooms = _infer_rooms(walls, page_text, ocr_labels, height_mm)
-    _apply_room_heights_to_walls(walls, rooms, height_mm)
+    rooms: list[dict] = []
     intersections = _infer_intersections(walls)
     panel_hints = _panel_hints_from_dimensions(preview.get("dimensions") or {})
 
     notes = list(preview.get("notes") or [])
     if not doors:
         notes.append("No doors detected automatically; place openings manually if needed.")
-    if not rooms:
-        notes.append("No rooms detected automatically; define rooms from walls if needed.")
+    notes.append("Rooms are not created on import. Add them in the project.")
     if panel_hints:
         notes.append(
             f"{len(panel_hints)} panel module hint(s) detected (not turned into ceiling/floor geometry)."
@@ -872,7 +871,7 @@ def _infer_intersections(walls: list[dict], join_tol_mm: float = 60) -> list[dic
             if key in seen:
                 continue
             seen.add(key)
-            # Default corner join used across UP projects
+            # A plain corner is a 45° cut. A run of the same direction is a butt.
             method = "45_cut" if _wall_orientation(a) != _wall_orientation(b) else "butt_in"
             intersections.append(
                 {
@@ -882,7 +881,49 @@ def _infer_intersections(walls: list[dict], join_tol_mm: float = 60) -> list[dic
                     "deduct_joining_thickness": False,
                 }
             )
+    # Three or more walls at one point is not a corner. A 45° cut on every
+    # pair crosses the faces. Butt every pair in that meeting.
+    for group in _meetings_of_three_or_more(walls, join_tol_mm):
+        for ix in intersections:
+            if ix["wall_1_index"] in group and ix["wall_2_index"] in group:
+                ix["joining_method"] = "butt_in"
+                ix["deduct_joining_thickness"] = False
     return intersections
+
+
+def _meetings_of_three_or_more(walls: list[dict], tol_mm: float) -> list[set[int]]:
+    """Wall indexes that share an endpoint with at least two other long walls."""
+    points: list[tuple[float, float, int]] = []
+    for index, wall in enumerate(walls):
+        length = math.hypot(
+            float(wall["end_x"]) - float(wall["start_x"]),
+            float(wall["end_y"]) - float(wall["start_y"]),
+        )
+        if length < 1200.0:
+            continue
+        points.append((float(wall["start_x"]), float(wall["start_y"]), index))
+        points.append((float(wall["end_x"]), float(wall["end_y"]), index))
+    parent = list(range(len(points)))
+
+    def find(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        root_left, root_right = find(left), find(right)
+        if root_left != root_right:
+            parent[root_right] = root_left
+
+    for i in range(len(points)):
+        for j in range(i + 1, len(points)):
+            if math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]) <= tol_mm:
+                union(i, j)
+    groups: dict[int, set[int]] = defaultdict(set)
+    for index, point in enumerate(points):
+        groups[find(index)].add(point[2])
+    return [group for group in groups.values() if len(group) >= 3]
 
 
 def persist_plan_import(
@@ -931,6 +972,8 @@ def persist_plan_import(
             outer_face_material="PPGI",
             inner_face_thickness=0.5,
             outer_face_thickness=0.5,
+            tip_to_tip=False,
+            tip_length=segment.get("face_side"),
         )
         wall_objs.append(wall)
 
@@ -957,30 +1000,6 @@ def persist_plan_import(
         )
 
     room_objs = []
-    for r in preview.get("rooms") or []:
-        name = (r.get("name") or "Room").strip()[:100]
-        # Ensure unique room_name per project
-        base = name
-        n = 2
-        while Room.objects.filter(project=project, room_name=name).exists():
-            name = f"{base} {n}"[:100]
-            n += 1
-        room = Room.objects.create(
-            project=project,
-            storey=storey,
-            room_name=name,
-            floor_type="Slab",
-            floor_thickness=100,
-            floor_layers=1,
-            height=float(r.get("height") or height),
-            room_points=r.get("room_points") or [],
-            label_position=r.get("label_position"),
-        )
-        idxs = r.get("wall_indices") or []
-        linked_walls = [wall_objs[i] for i in idxs if isinstance(i, int) and 0 <= i < len(wall_objs)]
-        if linked_walls:
-            room.walls.set(linked_walls)
-        room_objs.append(room)
 
     ix_objs = []
     for ix in preview.get("intersections") or []:

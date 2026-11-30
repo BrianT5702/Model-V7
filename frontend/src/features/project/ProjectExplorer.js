@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     FaChevronDown,
     FaChevronRight,
@@ -241,49 +242,191 @@ const matchesProjectSearch = (project, folderLabel, query) => {
     return haystack.includes(query);
 };
 
+const rowClickOpens = (event) => !event.target.closest('[data-prevent-row-open]');
+
+const openRowFromKeyboard = (event, open) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    open();
+};
+
+const MenuAction = ({ onClick, destructive = false, title, children }) => (
+    <button
+        type="button"
+        role="menuitem"
+        title={title}
+        onClick={onClick}
+        className={`w-full px-3 py-1.5 text-left flex items-center gap-2 ${
+            destructive
+                ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50'
+                : 'text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700'
+        }`}
+    >
+        {children}
+    </button>
+);
+
+const RowActionsMenu = ({ label, children }) => {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [menuStyle, setMenuStyle] = useState(null);
+    const buttonRef = useRef(null);
+
+    const close = () => setMenuOpen(false);
+
+    const toggle = (event) => {
+        event.stopPropagation();
+        if (menuOpen) {
+            close();
+            return;
+        }
+        const rect = buttonRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const estimatedHeight = 180;
+        const openUpward = window.innerHeight - rect.bottom < estimatedHeight && rect.top > estimatedHeight;
+        setMenuStyle({
+            position: 'fixed',
+            right: Math.max(8, window.innerWidth - rect.right),
+            zIndex: 40,
+            ...(openUpward
+                ? { bottom: Math.max(8, window.innerHeight - rect.top + 4) }
+                : { top: rect.bottom + 4 }),
+        });
+        setMenuOpen(true);
+    };
+
+    useEffect(() => {
+        if (!menuOpen) return undefined;
+        const closeOnMove = () => setMenuOpen(false);
+        const closeOnEscape = (event) => {
+            if (event.key === 'Escape') setMenuOpen(false);
+        };
+        window.addEventListener('scroll', closeOnMove, true);
+        window.addEventListener('resize', closeOnMove);
+        window.addEventListener('keydown', closeOnEscape);
+        return () => {
+            window.removeEventListener('scroll', closeOnMove, true);
+            window.removeEventListener('resize', closeOnMove);
+            window.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [menuOpen]);
+
+    return (
+        <div data-prevent-row-open className="relative flex justify-end" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+            <button
+                ref={buttonRef}
+                type="button"
+                aria-label={label}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={toggle}
+                onDragStart={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }}
+                className={`p-1.5 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+                    menuOpen
+                        ? 'opacity-100 bg-gray-200 dark:bg-gray-600'
+                        : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus:opacity-100'
+                }`}
+            >
+                <FaEllipsisV className="w-3.5 h-3.5" />
+            </button>
+            {menuOpen && createPortal(
+                <>
+                    <div className="fixed inset-0 z-30" onClick={close} />
+                    <div
+                        role="menu"
+                        style={menuStyle}
+                        className="w-44 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg py-1 text-sm"
+                    >
+                        {children(close)}
+                    </div>
+                </>,
+                document.body,
+            )}
+        </div>
+    );
+};
+
 const SubfolderRow = ({
     folder,
     projectCount,
     subfolderCount,
+    canEdit,
     onOpen,
-}) => (
-    <tr
-        className="border-t border-gray-100 dark:border-gray-700 hover:bg-amber-50/40 dark:hover:bg-amber-950/30 cursor-pointer group"
-        onDoubleClick={() => onOpen(folder.id)}
-    >
-        <td className="px-4 py-3">
-            <button
-                type="button"
-                onClick={() => onOpen(folder.id)}
-                className="flex items-center gap-2 min-w-0 text-left font-medium text-gray-900 dark:text-gray-100 hover:text-amber-800 dark:hover:text-amber-300"
-            >
-                <FaFolder className="w-4 h-4 shrink-0 text-amber-500" />
-                <span className="truncate">{folder.name}</span>
-            </button>
-        </td>
-        <td className="px-4 py-3 hidden md:table-cell text-gray-500 dark:text-gray-400 text-sm">Folder</td>
-        <td className="px-4 py-3 hidden md:table-cell text-gray-500 dark:text-gray-400 text-sm">—</td>
-        <td className="px-4 py-3 hidden md:table-cell text-gray-500 dark:text-gray-400 text-sm">—</td>
-        <td className="px-4 py-3 hidden sm:table-cell text-gray-500 dark:text-gray-400 text-sm">—</td>
-        <td className="px-4 py-3">
-            <div className="flex items-center justify-end gap-2">
-                <span className="text-xs text-gray-400 dark:text-gray-500">
-                    {subfolderCount > 0 && `${subfolderCount} folder${subfolderCount !== 1 ? 's' : ''}`}
-                    {subfolderCount > 0 && projectCount > 0 && ', '}
-                    {projectCount > 0 && `${projectCount} project${projectCount !== 1 ? 's' : ''}`}
-                    {subfolderCount === 0 && projectCount === 0 && 'Empty'}
-                </span>
-                <button
-                    type="button"
-                    onClick={() => onOpen(folder.id)}
-                    className="text-xs text-blue-600 dark:text-blue-400 font-medium opacity-0 group-hover:opacity-100"
-                >
-                    Open
-                </button>
-            </div>
-        </td>
-    </tr>
-);
+    onShare,
+    onRename,
+    onDelete,
+    onCreateSubfolder,
+}) => {
+    const open = () => onOpen(folder.id);
+    const showMenu = Boolean(canEdit && (onShare || onRename || onDelete || onCreateSubfolder));
+
+    return (
+        <tr
+            tabIndex={0}
+            className="group border-t border-gray-100 dark:border-gray-700 hover:bg-amber-50/40 dark:hover:bg-amber-950/30 focus-visible:bg-amber-50/60 dark:focus-visible:bg-amber-950/40 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400"
+            onClick={(event) => {
+                if (rowClickOpens(event)) open();
+            }}
+            onKeyDown={(event) => openRowFromKeyboard(event, open)}
+        >
+            <td className="px-4 py-3">
+                <div className="flex items-center gap-2 min-w-0 text-left font-medium text-gray-900 dark:text-gray-100 group-hover:text-amber-800 dark:group-hover:text-amber-300">
+                    <FaFolder className="w-4 h-4 shrink-0 text-amber-500" />
+                    <span className="truncate">{folder.name}</span>
+                </div>
+            </td>
+            <td className="px-4 py-3 hidden md:table-cell text-gray-500 dark:text-gray-400 text-sm">Folder</td>
+            <td className="px-4 py-3 hidden md:table-cell text-gray-500 dark:text-gray-400 text-sm">—</td>
+            <td className="px-4 py-3 hidden md:table-cell text-gray-500 dark:text-gray-400 text-sm">—</td>
+            <td className="px-4 py-3 hidden sm:table-cell text-gray-500 dark:text-gray-400 text-sm">—</td>
+            <td className="px-4 py-3">
+                <div className="flex items-center justify-end gap-2">
+                    <span className="text-xs text-gray-400 dark:text-gray-500">
+                        {subfolderCount > 0 && `${subfolderCount} folder${subfolderCount !== 1 ? 's' : ''}`}
+                        {subfolderCount > 0 && projectCount > 0 && ', '}
+                        {projectCount > 0 && `${projectCount} project${projectCount !== 1 ? 's' : ''}`}
+                        {subfolderCount === 0 && projectCount === 0 && 'Empty'}
+                    </span>
+                    {showMenu && (
+                        <RowActionsMenu label={`Actions for ${folder.name}`}>
+                            {(close) => (
+                                <>
+                                    {onShare && (
+                                        <MenuAction onClick={() => { close(); onShare(folder.id); }}>
+                                            <FaLink className="w-3 h-3 text-blue-600" />
+                                            Share folder
+                                        </MenuAction>
+                                    )}
+                                    {onCreateSubfolder && (
+                                        <MenuAction onClick={() => { close(); onCreateSubfolder(folder.id); }}>
+                                            <FaFolderPlus className="w-3 h-3 text-amber-600" />
+                                            New subfolder
+                                        </MenuAction>
+                                    )}
+                                    {onRename && (
+                                        <MenuAction onClick={() => { close(); onRename(folder.id); }}>
+                                            <FaPencilAlt className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                                            Rename
+                                        </MenuAction>
+                                    )}
+                                    {onDelete && (
+                                        <MenuAction destructive onClick={() => { close(); onDelete(folder.id); }}>
+                                            <FaTrash className="w-3 h-3" />
+                                            Delete
+                                        </MenuAction>
+                                    )}
+                                </>
+                            )}
+                        </RowActionsMenu>
+                    )}
+                </div>
+            </td>
+        </tr>
+    );
+};
 
 const ProjectRow = ({
     project,
@@ -299,124 +442,150 @@ const ProjectRow = ({
     onEdit,
     onDelete,
     onManageViewers,
-}) => (
-    <tr
-        draggable={enableDrag}
-        onDragStart={enableDrag ? (e) => onDragStart(e, project) : undefined}
-        onDragEnd={enableDrag ? onDragEnd : undefined}
-        onDoubleClick={() => onOpen(project.id)}
-        className={`group border-b border-gray-100 dark:border-gray-800 last:border-0 transition-colors ${
-            isDragging ? 'opacity-50 bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'
-        } ${enableDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
-    >
-        <td className="px-4 py-2.5">
-            <button
-                type="button"
-                onClick={() => onOpen(project.id)}
-                className="flex items-center gap-2.5 min-w-0 text-left w-full"
-            >
-                <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0">
-                    <FaCube className="w-3.5 h-3.5 text-white" />
-                </span>
-                <span className="font-medium text-gray-900 dark:text-gray-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
-                    {project.name}
-                </span>
-                {project.unread_comment_count > 0 && (
-                    <span
-                        className="ml-1 min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center rounded-full bg-green-500 text-white text-[11px] font-semibold shrink-0"
-                        title={`${project.unread_comment_count} unread comment${project.unread_comment_count !== 1 ? 's' : ''}`}
-                    >
-                        {project.unread_comment_count > 9 ? '9+' : project.unread_comment_count}
+}) => {
+    const draggedRef = useRef(false);
+    const suppressDragRef = useRef(false);
+    const viewerNames = project.visible_to_salesman_usernames || [];
+    const viewersTitle = viewerNames.length > 0
+        ? `Visible to: ${viewerNames.join(', ')}`
+        : 'Choose which salesmen can view this project';
+
+    const open = () => onOpen(project.id);
+
+    const handleDragStart = (event) => {
+        if (suppressDragRef.current || event.target.closest('[data-prevent-row-open]')) {
+            event.preventDefault();
+            suppressDragRef.current = false;
+            return;
+        }
+        draggedRef.current = true;
+        onDragStart(event, project);
+    };
+
+    const handleDragEnd = () => {
+        onDragEnd?.();
+        window.setTimeout(() => {
+            draggedRef.current = false;
+        }, 100);
+    };
+
+    const handleClick = (event) => {
+        if (draggedRef.current || !rowClickOpens(event)) return;
+        open();
+    };
+
+    return (
+        <tr
+            tabIndex={0}
+            draggable={enableDrag}
+            onDragStart={enableDrag ? handleDragStart : undefined}
+            onDragEnd={enableDrag ? handleDragEnd : undefined}
+            onPointerDown={(event) => {
+                suppressDragRef.current = Boolean(event.target.closest('[data-prevent-row-open]'));
+            }}
+            onClick={handleClick}
+            onKeyDown={(event) => openRowFromKeyboard(event, open)}
+            className={`group border-b border-gray-100 dark:border-gray-800 last:border-0 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${
+                isDragging ? 'opacity-50 bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'
+            } ${enableDrag ? 'active:cursor-grabbing' : ''}`}
+        >
+            <td className="px-4 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 text-left w-full">
+                    <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0">
+                        <FaCube className="w-3.5 h-3.5 text-white" />
                     </span>
-                )}
-            </button>
-        </td>
-        {showFolderColumn && (
-            <td className="px-4 py-2.5 text-sm whitespace-nowrap">
-                {onGoToFolder ? (
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onGoToFolder(project.folder ?? null);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 hover:underline max-w-[140px]"
-                        title="Go to folder"
-                    >
-                        <FaFolder className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{folderLabel}</span>
-                    </button>
-                ) : (
-                    <span className="text-gray-600 dark:text-gray-400">{folderLabel}</span>
+                    <span className="font-medium text-gray-900 dark:text-gray-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                        {project.name}
+                    </span>
+                    {project.unread_comment_count > 0 && (
+                        <span
+                            className="ml-1 min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center rounded-full bg-green-500 text-white text-[11px] font-semibold shrink-0"
+                            title={`${project.unread_comment_count} unread comment${project.unread_comment_count !== 1 ? 's' : ''}`}
+                        >
+                            {project.unread_comment_count > 9 ? '9+' : project.unread_comment_count}
+                        </span>
+                    )}
+                </div>
+            </td>
+            {showFolderColumn && (
+                <td className="px-4 py-2.5 text-sm whitespace-nowrap">
+                    {onGoToFolder ? (
+                        <button
+                            type="button"
+                            data-prevent-row-open
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onGoToFolder(project.folder ?? null);
+                            }}
+                            className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 hover:underline max-w-[140px]"
+                            title="Go to folder"
+                        >
+                            <FaFolder className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{folderLabel}</span>
+                        </button>
+                    ) : (
+                        <span className="text-gray-600 dark:text-gray-400">{folderLabel}</span>
+                    )}
+                </td>
+            )}
+            <td className="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400 hidden md:table-cell whitespace-nowrap">
+                {formatDimensions(project)}
+            </td>
+            <td className="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400 hidden md:table-cell whitespace-nowrap">
+                {project.created_by_username || '—'}
+            </td>
+            <td className="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400 hidden md:table-cell whitespace-nowrap">
+                {project.last_edited_by_username || '—'}
+            </td>
+            <td className="px-4 py-2.5 text-sm text-gray-500 dark:text-gray-400 hidden sm:table-cell whitespace-nowrap">
+                {formatDate(project.updated_at)}
+            </td>
+            <td className="px-4 py-2.5 text-right">
+                {canEdit && (
+                    <RowActionsMenu label={`Actions for ${project.name}`}>
+                        {(close) => (
+                            <>
+                                {onManageViewers && (
+                                    <MenuAction
+                                        title={viewersTitle}
+                                        onClick={() => {
+                                            close();
+                                            onManageViewers(project);
+                                        }}
+                                    >
+                                        <FaUserFriends className="w-3 h-3 text-amber-600" />
+                                        Viewers
+                                    </MenuAction>
+                                )}
+                                <MenuAction
+                                    title="Edit project"
+                                    onClick={() => {
+                                        close();
+                                        onEdit(project);
+                                    }}
+                                >
+                                    <FaPencilAlt className="w-3 h-3 text-blue-600" />
+                                    Edit
+                                </MenuAction>
+                                <MenuAction
+                                    destructive
+                                    title="Delete project"
+                                    onClick={() => {
+                                        close();
+                                        onDelete(project.id);
+                                    }}
+                                >
+                                    <FaTrash className="w-3 h-3" />
+                                    Delete
+                                </MenuAction>
+                            </>
+                        )}
+                    </RowActionsMenu>
                 )}
             </td>
-        )}
-        <td className="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400 hidden md:table-cell whitespace-nowrap">
-            {formatDimensions(project)}
-        </td>
-        <td className="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400 hidden md:table-cell whitespace-nowrap">
-            {project.created_by_username || '—'}
-        </td>
-        <td className="px-4 py-2.5 text-sm text-gray-600 dark:text-gray-400 hidden md:table-cell whitespace-nowrap">
-            {project.last_edited_by_username || '—'}
-        </td>
-        <td className="px-4 py-2.5 text-sm text-gray-500 dark:text-gray-400 hidden sm:table-cell whitespace-nowrap">
-            {formatDate(project.updated_at)}
-        </td>
-        <td className="px-4 py-2.5 text-right">
-            {canEdit ? (
-                <div className="flex items-center justify-end gap-1">
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onManageViewers?.(project);
-                        }}
-                        onDoubleClick={(e) => e.stopPropagation()}
-                        className="p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 rounded"
-                        title={
-                            (project.visible_to_salesman_usernames || []).length > 0
-                                ? `Visible to: ${project.visible_to_salesman_usernames.join(', ')}`
-                                : 'Choose which salesmen can view this project'
-                        }
-                    >
-                        <FaUserFriends className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onEdit(project);
-                        }}
-                        className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded"
-                        title="Edit project"
-                    >
-                        <FaPencilAlt className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onDelete(project.id);
-                        }}
-                        className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded"
-                        title="Delete project"
-                    >
-                        <FaTrash className="w-3.5 h-3.5" />
-                    </button>
-                </div>
-            ) : (
-                <button
-                    type="button"
-                    onClick={() => onOpen(project.id)}
-                    className="text-xs text-blue-600 dark:text-blue-400 font-medium opacity-0 group-hover:opacity-100"
-                >
-                    Open
-                </button>
-            )}
-        </td>
-    </tr>
-);
+        </tr>
+    );
+};
 
 const ProjectExplorer = ({
     folders,
@@ -790,7 +959,9 @@ const ProjectExplorer = ({
                                         <th className="px-4 py-2.5 hidden md:table-cell">Created by</th>
                                         <th className="px-4 py-2.5 hidden md:table-cell">Last edited by</th>
                                         <th className="px-4 py-2.5 hidden sm:table-cell">Modified</th>
-                                        <th className="px-4 py-2.5 w-20" />
+                                        <th className="px-4 py-2.5 w-12 text-right">
+                                            <span className="sr-only">Actions</span>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -800,7 +971,12 @@ const ProjectExplorer = ({
                                             folder={folder}
                                             projectCount={(projectsByFolder[folder.id] || []).length}
                                             subfolderCount={subfolderCountById[folder.id] ?? 0}
+                                            canEdit={canEdit}
                                             onOpen={handleSelectFolder}
+                                            onShare={onShareFolder}
+                                            onRename={onRenameFolderRequest}
+                                            onDelete={onDeleteFolder}
+                                            onCreateSubfolder={onStartCreateSubfolder}
                                         />
                                     ))}
                                     {displayedProjects.map((project) => (
@@ -833,8 +1009,8 @@ const ProjectExplorer = ({
                         {isSearching
                             ? `${displayedCount} result${displayedCount !== 1 ? 's' : ''} across all folders`
                             : `${displayedCount} item${displayedCount !== 1 ? 's' : ''}`}
-                        {!isSearching && canEdit && displayedCount > 0 && (
-                            <span className="hidden sm:inline"> · Double-click a project to open</span>
+                        {!isSearching && displayedCount > 0 && (
+                            <span className="hidden sm:inline"> · Click a row to open</span>
                         )}
                     </footer>
                 </main>

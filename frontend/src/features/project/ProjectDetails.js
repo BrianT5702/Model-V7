@@ -23,6 +23,7 @@ import DoorManager from '../door/DoorManager';
 import DoorEditorModal from '../door/DoorEditorModal';
 import CeilingManager from '../ceiling/CeilingManager';
 import FloorManager from '../floor/FloorManager';
+import WarehouseManager from '../warehouse/WarehouseManager';
 import InstallationTimeEstimator from '../estimation/InstallationTimeEstimator';
 import ProjectCommentsPanel from './ProjectCommentsPanel';
 import { buildRoomLabelLines } from '../room/roomLabelUtils';
@@ -56,6 +57,7 @@ import {
     FaEyeSlash,
     FaArrowLeft,
     FaLayerGroup,
+    FaWarehouse,
     FaTimes,
     FaLock,
     FaUnlock,
@@ -1363,6 +1365,9 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
         return () => document.body.classList.remove('wall-plan-fullscreen-lock');
     }, [isPlanFullscreen]);
 
+    // In fullscreen the plan stays full-bleed. Tool settings render in the top bar instead.
+    const showModeForm = (panel) => (isPlanFullscreen ? null : panel);
+
     useEffect(() => {
         if (!isPlanFullscreen) return undefined;
         const onKeyDown = (event) => {
@@ -1461,6 +1466,22 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                 {hasRooms && panelRoomCount > 0 && (
                     <span className="ml-1 opacity-80">({panelRoomCount})</span>
                 )}
+            </button>
+            <button
+                type="button"
+                onClick={() => handlePlanViewChange('warehouse-plan')}
+                disabled={!hasRooms}
+                title={hasRooms ? 'Place racks and record what is stored on them' : 'Add rooms first'}
+                className={
+                    !hasRooms
+                        ? 'plan-view-tab-disabled'
+                        : projectDetails.currentView === 'warehouse-plan'
+                        ? 'plan-view-tab-active-violet'
+                        : 'plan-view-tab-inactive'
+                }
+            >
+                <FaWarehouse className="w-3 h-3 mr-1.5" />
+                Racks
             </button>
             {!isViewOnlyShare && (
             <button
@@ -2469,7 +2490,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                 </div>
 
                                 {/* Edit Wall Mode Controls */}
-                                {projectDetails.currentMode === 'edit-wall' && (
+                                {projectDetails.currentMode === 'edit-wall' && showModeForm(
                                     <div className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-gray-800 dark:to-gray-800 rounded-lg border border-green-200 dark:border-green-700 shadow-sm space-y-4">
                                         <div className="flex items-center justify-between mb-2">
                                             <label className="block text-xs font-semibold text-green-800 dark:text-green-200 uppercase tracking-wide">Edit Wall Mode</label>
@@ -2565,7 +2586,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                 )}
 
                                 {/* Wall Type Selection */}
-                                {projectDetails.currentMode === 'add-wall' && (
+                                {projectDetails.currentMode === 'add-wall' && showModeForm(
                                     <div className="form-inline-panel max-h-[85vh] overflow-y-auto">
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="form-section-title">Add Wall</span>
@@ -2615,20 +2636,6 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                     />
                                                 </div>
                                             </div>
-                                            <label className="flex items-start gap-2 mt-2 text-sm text-gray-700 cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    className="mt-1"
-                                                    checked={Boolean(projectDetails.deductCornerThickness)}
-                                                    onChange={(e) => projectDetails.setDeductCornerThickness(e.target.checked)}
-                                                />
-                                                <span>
-                                                    Deduct new wall thickness from host at free corners
-                                                    <span className="block text-xs text-gray-500 font-normal">
-                                                        On: PDF overall includes this wall’s thickness. Off: PDF already excludes thickness (centerline / clear opening).
-                                                    </span>
-                                                </span>
-                                            </label>
                                             <label className="flex items-start gap-2 mt-2 text-sm text-gray-700 cursor-pointer">
                                                 <input
                                                     type="checkbox"
@@ -2815,6 +2822,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                     </button>
                                 </div>
                                 {isWallPlanView && projectDetails.isEditingMode && (
+                                    <>
                                     <div className="plan-fullscreen-edit-bar">
                                         {[
                                             ['add-wall', 'Add wall'],
@@ -2835,6 +2843,164 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                             </button>
                                         ))}
                                     </div>
+                                    {projectDetails.currentMode === 'add-wall' && (
+                                        <div className="plan-fullscreen-options">
+                                            <label>
+                                                Type
+                                                <select
+                                                    value={projectDetails.selectedWallType}
+                                                    onChange={(e) => projectDetails.setSelectedWallType(e.target.value)}
+                                                >
+                                                    <option value="wall">Wall</option>
+                                                    <option value="partition">Partition</option>
+                                                </select>
+                                            </label>
+                                            <label>
+                                                Height
+                                                <input
+                                                    type="number"
+                                                    value={projectDetails.wallHeight}
+                                                    onChange={(e) => projectDetails.setWallHeight(parseFloat(e.target.value) || 2800)}
+                                                    min="100"
+                                                    step="100"
+                                                    title="Height (mm)"
+                                                />
+                                            </label>
+                                            <label>
+                                                Thickness
+                                                <input
+                                                    type="number"
+                                                    value={projectDetails.wallThickness}
+                                                    onChange={(e) => projectDetails.setWallThickness(parseFloat(e.target.value) || 200)}
+                                                    min="25"
+                                                    step="25"
+                                                    title="Thickness (mm)"
+                                                />
+                                            </label>
+                                            <label>
+                                                Side 1
+                                                <select
+                                                    value={projectDetails.innerFaceMaterial}
+                                                    onChange={(e) => projectDetails.setInnerFaceMaterial(e.target.value)}
+                                                    title="Side 1 is on the right as the wall runs from its start point to its end point."
+                                                >
+                                                    <option value="PPGI">PPGI</option>
+                                                    <option value="S/Steel">S/Steel</option>
+                                                    <option value="PVC">PVC</option>
+                                                </select>
+                                                <input
+                                                    type="number"
+                                                    min="0.1"
+                                                    step="0.1"
+                                                    value={projectDetails.innerFaceThickness}
+                                                    onChange={(e) => projectDetails.setInnerFaceThickness(parseFloat(e.target.value) || 0.5)}
+                                                    title="Side 1 thickness (mm)"
+                                                />
+                                            </label>
+                                            <label>
+                                                Side 2
+                                                <select
+                                                    value={projectDetails.outerFaceMaterial}
+                                                    onChange={(e) => projectDetails.setOuterFaceMaterial(e.target.value)}
+                                                >
+                                                    <option value="PPGI">PPGI</option>
+                                                    <option value="S/Steel">S/Steel</option>
+                                                    <option value="PVC">PVC</option>
+                                                </select>
+                                                <input
+                                                    type="number"
+                                                    min="0.1"
+                                                    step="0.1"
+                                                    value={projectDetails.outerFaceThickness}
+                                                    onChange={(e) => projectDetails.setOuterFaceThickness(parseFloat(e.target.value) || 0.5)}
+                                                    title="Side 2 thickness (mm)"
+                                                />
+                                            </label>
+                                            <button
+                                                type="button"
+                                                className={`plan-fs-opt-chip${projectDetails.autoSplitOnIntersect !== false ? ' is-on' : ''}`}
+                                                title="On: crossing or T-joining walls are split. Off: keep one continuous wall."
+                                                onClick={() => projectDetails.setAutoSplitOnIntersect(projectDetails.autoSplitOnIntersect === false)}
+                                            >
+                                                Auto-split
+                                            </button>
+                                            <span className="plan-fs-opt-text">Click the plan to draw.</span>
+                                            <button
+                                                type="button"
+                                                className="plan-fs-opt-cancel"
+                                                onClick={() => projectDetails.setCurrentMode(null)}
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    )}
+                                    {projectDetails.currentMode === 'edit-wall' && (
+                                        <div className="plan-fullscreen-options">
+                                            <button
+                                                type="button"
+                                                className={`plan-fs-opt-chip${projectDetails.isMultiWallEditMode ? ' is-on' : ''}`}
+                                                onClick={() => {
+                                                    const next = !projectDetails.isMultiWallEditMode;
+                                                    projectDetails.setIsMultiWallEditMode(next);
+                                                    if (!next) {
+                                                        projectDetails.setSelectedWallsForEdit([]);
+                                                    } else {
+                                                        projectDetails.setSelectedWall(null);
+                                                    }
+                                                }}
+                                            >
+                                                Multiple
+                                            </button>
+                                            <span className="plan-fs-opt-text">
+                                                {projectDetails.isMultiWallEditMode
+                                                    ? (projectDetails.selectedWallsForEdit.length > 0
+                                                        ? `${projectDetails.selectedWallsForEdit.length} selected`
+                                                        : 'Click walls to select them.')
+                                                    : 'Click a wall to edit it.'}
+                                            </span>
+                                            {projectDetails.isMultiWallEditMode && projectDetails.selectedWallsForEdit.length > 0 && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        className="plan-fs-opt-action"
+                                                        onClick={() => projectDetails.setShowWallEditor(true)}
+                                                    >
+                                                        Edit form
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="plan-fs-opt-chip"
+                                                        onClick={() => projectDetails.handleFlipWallSides(projectDetails.selectedWallsForEdit)}
+                                                    >
+                                                        Flip sides
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="plan-fs-opt-chip"
+                                                        onClick={() => {
+                                                            projectDetails.setWallToDelete([...projectDetails.selectedWallsForEdit]);
+                                                            projectDetails.setShowWallDeleteConfirm(true);
+                                                        }}
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </>
+                                            )}
+                                            <button
+                                                type="button"
+                                                className="plan-fs-opt-cancel"
+                                                onClick={() => {
+                                                    projectDetails.setCurrentMode(null);
+                                                    projectDetails.setSelectedWall(null);
+                                                    projectDetails.setSelectedWallsForEdit([]);
+                                                    projectDetails.setIsMultiWallEditMode(false);
+                                                }}
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    )}
+                                    </>
                                 )}
                             </div>
                         )}
@@ -3070,8 +3236,6 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                             projectId={projectId}
                                             onWallTypeSelect={projectDetails.selectedWallType}
                                             wallThickness={projectDetails.wallThickness}
-                                            deductCornerThickness={projectDetails.deductCornerThickness}
-                                            onDeductCornerThicknessChange={projectDetails.setDeductCornerThickness}
                                             autoSplitOnIntersect={projectDetails.autoSplitOnIntersect}
                                             wallHeight={projectDetails.wallHeight}
                                             innerFaceMaterial={projectDetails.innerFaceMaterial}
@@ -3164,6 +3328,22 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                 console.log('Floor plan generated:', floorPlan);
                                             }}
                                             updateSharedPanelData={projectDetails.updateSharedPanelData}
+                                        />
+                                    ) : projectDetails.currentView === 'warehouse-plan' ? (
+                                        <WarehouseManager
+                                            projectId={projectId}
+                                            rooms={projectDetails.rooms || []}
+                                            storeys={projectDetails.storeys || []}
+                                            racks={projectDetails.warehouseRacks || []}
+                                            setRacks={projectDetails.setWarehouseRacks}
+                                            highlight={projectDetails.warehouseHighlight}
+                                            setHighlight={projectDetails.setWarehouseHighlight}
+                                            canEdit={canEdit}
+                                            onShowIn3D={() => {
+                                                setIsPlanFullscreen(false);
+                                                projectDetails.setIs3DBuilding(true);
+                                                projectDetails.setIs3DView(true);
+                                            }}
                                         />
                                     ) : projectDetails.currentView === 'installation-estimator' && !isViewOnlyShare ? (
                                         <InstallationTimeEstimator
@@ -3635,21 +3815,6 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                             className="w-full px-4 py-2.5 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-lg hover:from-yellow-600 hover:to-orange-600 font-semibold"
                         >
                             Confirm Merge
-                        </button>
-                    </div>
-                )}
-
-                {isPlanFullscreen && projectDetails.currentMode === 'edit-wall' && projectDetails.isMultiWallEditMode && projectDetails.selectedWallsForEdit.length > 0 && (
-                    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[10050] w-[min(420px,calc(100vw-2rem))] rounded-xl border border-green-200 dark:border-green-700 bg-white dark:bg-gray-900 shadow-xl p-4 space-y-2">
-                        <p className="text-sm font-medium text-green-900 dark:text-green-100">
-                            {projectDetails.selectedWallsForEdit.length} wall{projectDetails.selectedWallsForEdit.length > 1 ? 's' : ''} selected
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => projectDetails.setShowWallEditor(true)}
-                            className="w-full px-4 py-2.5 rounded-lg bg-green-600 text-white hover:bg-green-700 font-medium"
-                        >
-                            Show Edit Wall Form
                         </button>
                     </div>
                 )}

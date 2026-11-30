@@ -26,6 +26,8 @@ from core.models import (
     Storey,
     Wall,
     WallWindow,
+    WarehouseCatalogItem,
+    WarehouseRack,
     Window,
 )
 
@@ -101,6 +103,8 @@ def _collect_project_queryset(project):
         ),
         'floor_panels': list(FloorPanel.objects.filter(room_id__in=room_ids).order_by('id')),
         'floor_plans': list(FloorPlan.objects.filter(room_id__in=room_ids).order_by('id')),
+        'warehouse_racks': list(WarehouseRack.objects.filter(project_id=project_id).order_by('id')),
+        'warehouse_catalog': list(WarehouseCatalogItem.objects.filter(project_id=project_id).order_by('id')),
         'comments': list(ProjectComment.objects.filter(project_id=project_id).order_by('id')),
         'room_walls': {
             str(room.pk): [wall.pk for wall in room.walls.all()]
@@ -143,6 +147,8 @@ def export_project(project: Project, *, include_comments: bool = True) -> dict:
         'ceiling_plans': [_serialize_model(item) for item in collected['ceiling_plans']],
         'floor_panels': [_serialize_model(item) for item in collected['floor_panels']],
         'floor_plans': [_serialize_model(item) for item in collected['floor_plans']],
+        'warehouse_racks': [_serialize_model(item) for item in collected['warehouse_racks']],
+        'warehouse_catalog': [_serialize_model(item) for item in collected['warehouse_catalog']],
         'comments': [_serialize_model(item) for item in collected['comments']] if include_comments else [],
         'room_walls': collected['room_walls'],
         'zone_rooms': collected['zone_rooms'],
@@ -386,6 +392,32 @@ def _apply_layout_from_payload(project: Project, payload: dict, *, include_comme
         fk_maps={'room': room_map},
     )
 
+    rack_rows = []
+    for row in payload.get('warehouse_racks', []):
+        item = dict(row)
+        item['project_id'] = project.pk
+        item.pop('project', None)
+        rack_rows.append(item)
+    rack_map = _create_rows(
+        WarehouseRack,
+        rack_rows,
+        {},
+        fk_maps={'room': room_map},
+    )
+
+    catalog_rows = []
+    for row in payload.get('warehouse_catalog', []):
+        item = dict(row)
+        item['project_id'] = project.pk
+        item.pop('project', None)
+        catalog_rows.append(item)
+    _create_rows(
+        WarehouseCatalogItem,
+        catalog_rows,
+        {},
+        fk_maps={'room': room_map, 'preferred_rack': rack_map},
+    )
+
     if not include_comments:
         return
 
@@ -416,6 +448,8 @@ def _apply_layout_from_payload(project: Project, payload: dict, *, include_comme
 
 def clear_project_layout(project: Project):
     project_id = project.pk
+    WarehouseRack.objects.filter(project_id=project_id).delete()
+    WarehouseCatalogItem.objects.filter(project_id=project_id).delete()
     rooms = Room.objects.filter(project_id=project_id)
     zones = CeilingZone.objects.filter(project_id=project_id)
     room_ids = list(rooms.values_list('pk', flat=True))

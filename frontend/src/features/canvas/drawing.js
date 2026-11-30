@@ -5056,7 +5056,7 @@ export function calculateOffsetPoints(x1, y1, x2, y2, gapPixels, center, scaleFa
     // A face that would sit outside the site is drawn inward instead, so the
     // outer line of a wall already on x=0 or y=0 stays on that edge.
     const siteBox = offsetOptions && offsetOptions.siteBox;
-    if (siteBox) {
+    if (siteBox && !placedSide) {
         const px = midX + finalOffsetX;
         const py = midY + finalOffsetY;
         const minX = Number(siteBox.minX);
@@ -5705,6 +5705,8 @@ export function drawWalls({
         // Reset per-draw miter flags from angled joint pass
         wall._miteredStart = false;
         wall._miteredEnd = false;
+        wall._buttStart = false;
+        wall._buttEnd = false;
         // Calculate gap in pixels based on wall thickness
         // Gap should represent half the wall thickness on each side
         // Convert thickness (mm) to pixels: thickness * scaleFactor / 2
@@ -5739,9 +5741,9 @@ export function drawWalls({
         wallLinesMap.set(wall.id, { line1, line2, wall });
     });
     
-    // Second pass: joint trimming only. Drawn ends already stop on the line
-    // the drafter chose, so faces are not auto-extended. Butt-in shortening,
-    // 45° cuts, and angled miters still run. 3D meshing is unchanged.
+    // Second pass: close axis corners. A 45° corner reaches the far face so the
+    // later shorten can miter it. A stem that lands on another wall stops on
+    // that wall's near face. 3D meshing is unchanged.
     intersections.forEach(inter => {
         const tolerance = DIMENSION_CONFIG.WALL_JOINT_TOLERANCE_MM;
         
@@ -5913,7 +5915,11 @@ export function drawWalls({
                     hIsAtStart = distToStart < distToEnd;
                 }
                 
-                const hasButtIn = joiningMethod === 'butt_in';
+                const teeV = horizontalWall.isOnBody && !verticalWall.isOnBody;
+                const teeH = verticalWall.isOnBody && !horizontalWall.isOnBody;
+                const isTee = teeV || teeH;
+                const isCorner = !verticalWall.isOnBody && !horizontalWall.isOnBody;
+                const closeThisJoint = phase === 'extend' && (isTee || (isCorner && joiningMethod === '45_cut'));
                 
                 // For vertical wall: extend to upper/lower line of horizontal
                 // Determine which line of horizontal is upper and which is lower
@@ -5928,45 +5934,24 @@ export function drawWalls({
                 const vOtherY = vIsAtStart ? vWall.end_y : vWall.start_y;
                 const isTopEnd = vEndpointY < vOtherY;
                 
-                if (hasButtIn) {
-                    // Butt-in records the joint only. Snapped ends stay on the line that was drawn.
-                } else {
-                    if (phase === 'extend') {
-                    // NOT butt-in: Extend walls normally (existing logic)
-                    // Calculate intersection point on horizontal line
-                    // Project intersection point onto horizontal line to get exact Y coordinate
-                    // Get Y coordinate from the appropriate horizontal line at intersection X
+                if (closeThisJoint) {
+                    // A stem that lands on another wall stops on the near face.
+                    // A real corner reaches the far face so the 45° shorten can miter it.
+                    const stemIntoHost = horizontalWall.isOnBody && !verticalWall.isOnBody;
+                    const faceLine = stemIntoHost
+                        ? (isTopEnd ? hLowerLine : hUpperLine)
+                        : (isTopEnd ? hUpperLine : hLowerLine);
+                    const faceStartX = faceLine[0].x;
+                    const faceStartY = faceLine[0].y;
+                    const faceEndX = faceLine[1].x;
+                    const faceEndY = faceLine[1].y;
+                    const faceDx = faceEndX - faceStartX;
                     let targetY;
-                    if (isTopEnd) {
-                        // Top end -> extend to upper line
-                        // Get Y from upper line at intersection X
-                        const hUpperStartX = hUpperLine[0].x;
-                        const hUpperStartY = hUpperLine[0].y;
-                        const hUpperEndX = hUpperLine[1].x;
-                        const hUpperEndY = hUpperLine[1].y;
-                        const hUpperDx = hUpperEndX - hUpperStartX;
-                        const hUpperDy = hUpperEndY - hUpperStartY;
-                        if (Math.abs(hUpperDx) > 0.001) {
-                            const t = (inter.x - hUpperStartX) / hUpperDx;
-                            targetY = hUpperStartY + t * hUpperDy;
-                        } else {
-                            targetY = hUpperStartY; // Vertical line, use start Y
-                        }
+                    if (Math.abs(faceDx) > 0.001) {
+                        const t = (inter.x - faceStartX) / faceDx;
+                        targetY = faceStartY + t * (faceEndY - faceStartY);
                     } else {
-                        // Bottom end -> extend to lower line
-                        // Get Y from lower line at intersection X
-                        const hLowerStartX = hLowerLine[0].x;
-                        const hLowerStartY = hLowerLine[0].y;
-                        const hLowerEndX = hLowerLine[1].x;
-                        const hLowerEndY = hLowerLine[1].y;
-                        const hLowerDx = hLowerEndX - hLowerStartX;
-                        const hLowerDy = hLowerEndY - hLowerStartY;
-                        if (Math.abs(hLowerDx) > 0.001) {
-                            const t = (inter.x - hLowerStartX) / hLowerDx;
-                            targetY = hLowerStartY + t * hLowerDy;
-                        } else {
-                            targetY = hLowerStartY; // Vertical line, use start Y
-                        }
+                        targetY = faceStartY;
                     }
                     
                     // Stored ends are already the long tips. A 45° joint keeps the
@@ -5974,13 +5959,19 @@ export function drawWalls({
                     // each tip out by another full thickness.
                     // Extend vertical wall lines to horizontal wall's line
                     // Only extend if intersection is at an endpoint (not in the middle)
-                    if (!verticalWall.isOnBody) {
-                        if (vIsAtStart) {
-                            vLines.line1[0].y = targetY;
-                            vLines.line2[0].y = targetY;
-                        } else {
-                            vLines.line1[1].y = targetY;
-                            vLines.line2[1].y = targetY;
+                    if (!verticalWall.isOnBody && Number.isFinite(targetY)) {
+                        const currentY = vIsAtStart ? vLines.line1[0].y : vLines.line1[1].y;
+                        const maxShift = (Number(vWall.thickness) || 100) + (Number(hWall.thickness) || 100) + 40;
+                        if (Math.abs(targetY - currentY) <= maxShift) {
+                            if (vIsAtStart) {
+                                vLines.line1[0].y = targetY;
+                                vLines.line2[0].y = targetY;
+                                if (stemIntoHost) vWall._buttStart = true;
+                            } else {
+                                vLines.line1[1].y = targetY;
+                                vLines.line2[1].y = targetY;
+                                if (stemIntoHost) vWall._buttEnd = true;
+                            }
                         }
                     }
                     
@@ -5997,56 +5988,44 @@ export function drawWalls({
                     const vIntersectionX = inter.x;
                     const isHorizontalOnLeft = hMidX < vIntersectionX;
                     
-                    // Calculate intersection point on vertical line
-                    // Project intersection point onto vertical line to get exact X coordinate
+                    const stemIntoHostH = verticalWall.isOnBody && !horizontalWall.isOnBody;
+                    const vFaceLine = stemIntoHostH
+                        ? (isHorizontalOnLeft ? vLeftmostLine : vRightmostLine)
+                        : (isHorizontalOnLeft ? vRightmostLine : vLeftmostLine);
+                    const vFaceStartX = vFaceLine[0].x;
+                    const vFaceStartY = vFaceLine[0].y;
+                    const vFaceEndX = vFaceLine[1].x;
+                    const vFaceEndY = vFaceLine[1].y;
+                    const vFaceDy = vFaceEndY - vFaceStartY;
                     let targetX;
-                    if (isHorizontalOnLeft) {
-                        // Horizontal on LEFT of vertical -> extend to RIGHTMOST line (opposite side)
-                        // Get X from rightmost line at intersection Y
-                        const vRightStartX = vRightmostLine[0].x;
-                        const vRightStartY = vRightmostLine[0].y;
-                        const vRightEndX = vRightmostLine[1].x;
-                        const vRightEndY = vRightmostLine[1].y;
-                        const vRightDx = vRightEndX - vRightStartX;
-                        const vRightDy = vRightEndY - vRightStartY;
-                        if (Math.abs(vRightDy) > 0.001) {
-                            const t = (inter.y - vRightStartY) / vRightDy;
-                            targetX = vRightStartX + t * vRightDx;
-                        } else {
-                            targetX = vRightStartX; // Horizontal line, use start X
-                        }
+                    if (Math.abs(vFaceDy) > 0.001) {
+                        const t = (inter.y - vFaceStartY) / vFaceDy;
+                        targetX = vFaceStartX + t * (vFaceEndX - vFaceStartX);
                     } else {
-                        // Horizontal on RIGHT of vertical -> extend to LEFTMOST line (opposite side)
-                        // Get X from leftmost line at intersection Y
-                        const vLeftStartX = vLeftmostLine[0].x;
-                        const vLeftStartY = vLeftmostLine[0].y;
-                        const vLeftEndX = vLeftmostLine[1].x;
-                        const vLeftEndY = vLeftmostLine[1].y;
-                        const vLeftDx = vLeftEndX - vLeftStartX;
-                        const vLeftDy = vLeftEndY - vLeftStartY;
-                        if (Math.abs(vLeftDy) > 0.001) {
-                            const t = (inter.y - vLeftStartY) / vLeftDy;
-                            targetX = vLeftStartX + t * vLeftDx;
-                        } else {
-                            targetX = vLeftStartX; // Horizontal line, use start X
-                        }
+                        targetX = vFaceStartX;
                     }
                     
                     // Extend horizontal wall lines to vertical wall's line
                     // Only extend if intersection is at an endpoint (not in the middle)
-                    if (!horizontalWall.isOnBody) {
-                        if (hIsAtStart) {
-                            hLines.line1[0].x = targetX;
-                            hLines.line2[0].x = targetX;
-                        } else {
-                            hLines.line1[1].x = targetX;
-                            hLines.line2[1].x = targetX;
+                    if (!horizontalWall.isOnBody && Number.isFinite(targetX)) {
+                        const currentX = hIsAtStart ? hLines.line1[0].x : hLines.line1[1].x;
+                        const maxShift = (Number(hWall.thickness) || 100) + (Number(vWall.thickness) || 100) + 40;
+                        if (Math.abs(targetX - currentX) <= maxShift) {
+                            if (hIsAtStart) {
+                                hLines.line1[0].x = targetX;
+                                hLines.line2[0].x = targetX;
+                                if (stemIntoHostH) hWall._buttStart = true;
+                            } else {
+                                hLines.line1[1].x = targetX;
+                                hLines.line2[1].x = targetX;
+                                if (stemIntoHostH) hWall._buttEnd = true;
+                            }
                         }
-                    }
                     }
                 }
             });
             };
+            runVhPairPhase('extend');
             runVhPairPhase('shorten');
 
             // Slanted / non-ortho corners: true face-line miters
@@ -6124,10 +6103,12 @@ export function drawWalls({
         // Check start end for 45° cut
         let startHas45 = false;
         let startIsOnLeftSide = false;
+        let startJoinThickness = Number(wall.thickness) || 100;
         
         // Check end end for 45° cut
         let endHas45 = false;
         let endIsOnLeftSide = false;
+        let endJoinThickness = startJoinThickness;
         
         // Check each intersection to find 45° cuts at each endpoint
         intersections.forEach(inter => {
@@ -6146,21 +6127,26 @@ export function drawWalls({
                 
                 if (inter.pairs) {
                     inter.pairs.forEach(pair => {
-                        if ((pair.wall1.id === wall.id || pair.wall2.id === wall.id) && pair.joining_method === '45_cut') {
+                        const id1 = pair.wall1 && typeof pair.wall1 === 'object' ? pair.wall1.id : pair.wall1;
+                        const id2 = pair.wall2 && typeof pair.wall2 === 'object' ? pair.wall2.id : pair.wall2;
+                        const hit = String(id1) === String(wall.id) || String(id2) === String(wall.id);
+                        if (hit && pair.joining_method === '45_cut') {
                             has45Cut = true;
-                            joiningWallId = pair.wall1.id === wall.id ? pair.wall2.id : pair.wall1.id;
+                            joiningWallId = String(id1) === String(wall.id) ? id2 : id1;
                         }
                     });
                 }
                 
                 if (has45Cut && joiningWallId) {
-                    const joiningWall = walls.find(w => w.id === joiningWallId);
+                    const joiningWall = walls.find(w => String(w.id) === String(joiningWallId));
                     if (joiningWall) {
                         const joinMidX = (joiningWall.start_x + joiningWall.end_x) / 2;
                         const joinMidY = (joiningWall.start_y + joiningWall.end_y) / 2;
+                        const joinThickness = Number(joiningWall.thickness) || Number(wall.thickness) || 100;
                         
-                        if (isAtStart) {
+                        if (isAtStart && !wall._buttStart) {
                             startHas45 = true;
+                            startJoinThickness = joinThickness;
                             // Determine which side (left or right) the joining wall is on
                             if (isVertical) {
                                 startIsOnLeftSide = joinMidX < wall.start_x;
@@ -6171,8 +6157,9 @@ export function drawWalls({
                                     startIsOnLeftSide = joinMidY > wall.start_y;
                                 }
                             }
-                        } else if (isAtEnd) {
+                        } else if (isAtEnd && !wall._buttEnd) {
                             endHas45 = true;
+                            endJoinThickness = joinThickness;
                             // Determine which side (left or right) the joining wall is on
                             if (isVertical) {
                                 endIsOnLeftSide = joinMidX < wall.end_x;
@@ -6189,12 +6176,8 @@ export function drawWalls({
             }
         });
         
-        // Apply 45° cut shortening at each end independently
-        // Shorten by wall thickness to match the visual gap
-        // ONLY for true axis-aligned walls — slant corners use applyAngledWallMitersAtIntersection.
-        // The one-face ortho shorten creates crossed pink “X” artifacts on slant 45_cut joints.
-        const wallThickness = wall.thickness || 100; // Default to 100mm if not set
-        const finalAdjust = wallThickness; // Shorten by wall thickness
+        // Faces were extended to the other wall's far face. Pull the inner face
+        // back by that wall's thickness so the two cuts meet.
         const allowOrtho45Shorten = isAxisAlignedWall(wall);
 
         // Make copies of lines for modification
@@ -6208,20 +6191,20 @@ export function drawWalls({
             if (startIsOnLeftSide) {
                 // Shorten left line at start
                 if (line1IsLeft) {
-                    line1[0].x += wallDirX * finalAdjust;
-                    line1[0].y += wallDirY * finalAdjust;
+                    line1[0].x += wallDirX * startJoinThickness;
+                    line1[0].y += wallDirY * startJoinThickness;
                 } else {
-                    line2[0].x += wallDirX * finalAdjust;
-                    line2[0].y += wallDirY * finalAdjust;
+                    line2[0].x += wallDirX * startJoinThickness;
+                    line2[0].y += wallDirY * startJoinThickness;
                 }
             } else {
                 // Shorten right line at start
                 if (line1IsLeft) {
-                    line2[0].x += wallDirX * finalAdjust;
-                    line2[0].y += wallDirY * finalAdjust;
+                    line2[0].x += wallDirX * startJoinThickness;
+                    line2[0].y += wallDirY * startJoinThickness;
                 } else {
-                    line1[0].x += wallDirX * finalAdjust;
-                    line1[0].y += wallDirY * finalAdjust;
+                    line1[0].x += wallDirX * startJoinThickness;
+                    line1[0].y += wallDirY * startJoinThickness;
                 }
             }
         }
@@ -6233,20 +6216,20 @@ export function drawWalls({
             if (endIsOnLeftSide) {
                 // Shorten left line at end
                 if (line1IsLeft) {
-                    line1[1].x -= wallDirX * finalAdjust;
-                    line1[1].y -= wallDirY * finalAdjust;
+                    line1[1].x -= wallDirX * endJoinThickness;
+                    line1[1].y -= wallDirY * endJoinThickness;
                 } else {
-                    line2[1].x -= wallDirX * finalAdjust;
-                    line2[1].y -= wallDirY * finalAdjust;
+                    line2[1].x -= wallDirX * endJoinThickness;
+                    line2[1].y -= wallDirY * endJoinThickness;
                 }
             } else {
                 // Shorten right line at end
                 if (line1IsLeft) {
-                    line2[1].x -= wallDirX * finalAdjust;
-                    line2[1].y -= wallDirY * finalAdjust;
+                    line2[1].x -= wallDirX * endJoinThickness;
+                    line2[1].y -= wallDirY * endJoinThickness;
                 } else {
-                    line1[1].x -= wallDirX * finalAdjust;
-                    line1[1].y -= wallDirY * finalAdjust;
+                    line1[1].x -= wallDirX * endJoinThickness;
+                    line1[1].y -= wallDirY * endJoinThickness;
                 }
             }
         }

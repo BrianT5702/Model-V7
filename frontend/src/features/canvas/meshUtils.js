@@ -32,13 +32,20 @@ import {
   resolve45CutForceShouldFlip,
 } from './drawing';
 import {
-  createDoorLeafMaterial,
   createWallSurfaceMaterial,
   finishPanelSurfaceMesh,
   prepareWallSurfaceGeometry,
   ensureWallSurfaceDetail,
   applyWallFaceSideMaterials,
 } from './wallSurfaceTextures';
+import {
+  addColdRoomSurround,
+  addSectionalHeadgear,
+  addSlideRunningGear,
+  buildInsulatedLeaf,
+  createDoorLook,
+  leafLocalWindows,
+} from './doorAppearance';
 
 /** Remove horizontal edges near Y=0 so wall bases don't z-fight the floor while orbiting. */
 function stripNearBottomHorizontalEdges(THREE, edgesGeometry, yEps = 0.08) {
@@ -1981,7 +1988,241 @@ export function createWallMesh(instance, wall) {
     });
   }
 
+  addStainlessJointTrim(instance, wallMesh, {
+    wall,
+    wallId: id,
+    wallLength: finalWallLength,
+    wallThickness,
+    wallHeight,
+    shapeTop,
+    hasCutL: Boolean(cutL),
+    hasStart45,
+    hasEnd45,
+    startCutOnInner,
+    endCutOnInner,
+    startMiterXs,
+    endMiterXs,
+    startCutYMin,
+    startCutYMax,
+    endCutYMin,
+    endCutYMax,
+    startOther: startJointInfo?.otherWall || null,
+    endOther: endJointInfo?.otherWall || null,
+    finalStartX,
+    finalStartZ,
+    finalEndX,
+    finalEndZ,
+    finalNormX,
+    finalNormZ,
+  });
+
   return wallMesh;
+}
+
+const STAINLESS_LEG_MM = 100;
+const STAINLESS_THICK_MM = 3;
+const STAINLESS_GAP_MM = 0.6;
+
+function unitXZ(x, z) {
+  const len = Math.hypot(x, z) || 1;
+  return { x: x / len, z: z / len };
+}
+
+/** Keep `hint` perpendicular to `dir` so an angle leg sits flat on the face. */
+function perpHint(dir, hint) {
+  const d = unitXZ(dir.x, dir.z);
+  const dot = hint.x * d.x + hint.z * d.z;
+  let x = hint.x - dot * d.x;
+  let z = hint.z - dot * d.z;
+  if (Math.hypot(x, z) < 1e-4) {
+    x = -d.z;
+    z = d.x;
+  }
+  return unitXZ(x, z);
+}
+
+function ownsStainlessCorner(wallId, otherId) {
+  const a = Number(wallId);
+  const b = Number(otherId);
+  if (Number.isFinite(a) && Number.isFinite(b) && a !== b) return a < b;
+  return String(wallId) <= String(otherId);
+}
+
+function miterEndXs(atStart, cutOnInner, miterXs, wallLength, thickness) {
+  const weight = (t) => (cutOnInner ? t : 1 - t);
+  const xAt = (t) => {
+    if (miterXs && Number.isFinite(miterXs.xOuter) && Number.isFinite(miterXs.xInner)) {
+      return miterXs.xOuter * (1 - t) + miterXs.xInner * t;
+    }
+    return atStart ? weight(t) * thickness : wallLength - weight(t) * thickness;
+  };
+  return { xOuter: xAt(0), xInner: xAt(1) };
+}
+
+function addStainlessBox(THREE, parent, material, length, height, depth, x, y, z, dir, normal) {
+  if (!(length > 0.01) || !(height > 0.01) || !(depth > 0.001)) return;
+  const xAxis = new THREE.Vector3(dir?.x ?? 1, 0, dir?.z ?? 0);
+  const zAxis = new THREE.Vector3(normal?.x ?? 0, 0, normal?.z ?? 1);
+  if (xAxis.lengthSq() < 1e-8 || zAxis.lengthSq() < 1e-8) return;
+  xAxis.normalize();
+  zAxis.normalize();
+  zAxis.addScaledVector(xAxis, -xAxis.dot(zAxis));
+  if (zAxis.lengthSq() < 1e-8) return;
+  zAxis.normalize();
+  // Quaternions cannot store a mirrored basis. The outer face normal points -Z,
+  // which made the wide leg stand off the wall instead of lying on it.
+  const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis);
+  if (yAxis.y < 0) {
+    zAxis.negate();
+    yAxis.negate();
+  }
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, height, depth), material);
+  mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+  mesh.position.set(x, y, z);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.renderOrder = 4;
+  mesh.userData.isStainlessJoint = true;
+  mesh.name = 'stainlessJoint';
+  parent.add(mesh);
+}
+
+/**
+ * Stainless angle on a 45° corner: one on the inner edge, one on the outer edge.
+ * One wall of a pair draws it, so the two angles do not stack.
+ */
+function addStainlessJointTrim(instance, wallMesh, spec) {
+  const THREE = instance.THREE;
+  const scale = instance.scalingFactor || 0.01;
+  const {
+    wall,
+    wallId,
+    wallLength,
+    wallThickness,
+    wallHeight,
+    shapeTop,
+    hasCutL,
+    hasStart45,
+    hasEnd45,
+    startCutOnInner,
+    endCutOnInner,
+    startMiterXs,
+    endMiterXs,
+    startCutYMin,
+    startCutYMax,
+    endCutYMin,
+    endCutYMax,
+    startOther,
+    endOther,
+    finalStartX,
+    finalStartZ,
+    finalEndX,
+    finalEndZ,
+    finalNormX,
+    finalNormZ,
+  } = spec;
+  if (!(wallLength > 0.05) || !(wallThickness > 0.02) || !(wallHeight > 0.05)) return;
+
+  const leg = STAINLESS_LEG_MM * scale;
+  const thick = Math.max(STAINLESS_THICK_MM * scale, 0.012);
+  const gap = STAINLESS_GAP_MM * scale;
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xf4f6f8,
+    roughness: 0.16,
+    metalness: 0.92,
+    envMapIntensity: 1.05,
+    emissive: 0x9aa3ab,
+    emissiveIntensity: 0.22,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+
+  const wallDirLen = Math.hypot(finalEndX - finalStartX, finalEndZ - finalStartZ) || 1;
+  const wallUx = (finalEndX - finalStartX) / wallDirLen;
+  const wallUz = (finalEndZ - finalStartZ) / wallDirLen;
+  const center = instance.calculateModelCenter?.();
+
+  const otherFrame = (other, jointX, jointZ) => {
+    if (!other) return null;
+    const sX = Number(other.start_x) * scale;
+    const sZ = Number(other.start_y) * scale;
+    const eX = Number(other.end_x) * scale;
+    const eZ = Number(other.end_y) * scale;
+    const span = Math.hypot(eX - sX, eZ - sZ) || 1;
+    const ux = (eX - sX) / span;
+    const uz = (eZ - sZ) / span;
+    const away = Math.hypot(jointX - sX, jointZ - sZ) <= Math.hypot(jointX - eX, jointZ - eZ)
+      ? { x: ux, z: uz }
+      : { x: -ux, z: -uz };
+    const dir = unitXZ(
+      away.x * wallUx + away.z * wallUz,
+      away.x * finalNormX + away.z * finalNormZ
+    );
+    const worldNorm = planFaceOffsetUnit(other, instance)
+      || getWallInwardNormalXZ(sX, sZ, eX, eZ, center);
+    const inward = unitXZ(
+      worldNorm.x * wallUx + worldNorm.z * wallUz,
+      worldNorm.x * finalNormX + worldNorm.z * finalNormZ
+    );
+    return { dir, inward };
+  };
+
+  const addVerticalAngle = (atStart, other, cutOnInner, miterXs, yMin, yMax) => {
+    if (!other || !ownsStainlessCorner(wallId, other.id)) return;
+    const frame = otherFrame(
+      other,
+      atStart ? finalStartX : finalEndX,
+      atStart ? finalStartZ : finalEndZ
+    );
+    if (!frame) return;
+    const ends = miterEndXs(atStart, cutOnInner, miterXs, wallLength, wallThickness);
+    const y0 = Math.max(0, Number.isFinite(yMin) ? yMin : 0);
+    const y1 = Math.min(wallHeight, Number.isFinite(yMax) ? yMax : wallHeight);
+    if (y1 - y0 < leg * 0.5) return;
+    const place = (x, z, faceNormal, yTop) => {
+      const into = (wallLength / 2 - x) >= 0 ? 1 : -1;
+      const along = { x: into, z: 0 };
+      const roomOnFace = Math.max(thick * 2, into > 0 ? wallLength - x : x);
+      const faceLeg = Math.min(leg, roomOnFace);
+      const out = faceNormal.z >= 0 ? frame.inward : { x: -frame.inward.x, z: -frame.inward.z };
+      const side = perpHint(frame.dir, out);
+      const yMid = (y0 + yTop) / 2;
+      const height = yTop - y0;
+      addStainlessBox(
+        THREE, wallMesh, material, faceLeg, height, thick,
+        x + along.x * (faceLeg / 2) + faceNormal.x * (thick / 2 + gap),
+        yMid,
+        z + along.z * (faceLeg / 2) + faceNormal.z * (thick / 2 + gap),
+        along,
+        faceNormal
+      );
+      const returnLen = leg + thick;
+      addStainlessBox(
+        THREE, wallMesh, material, returnLen, height, thick,
+        x + frame.dir.x * ((leg - thick) / 2) + side.x * (thick / 2 + gap),
+        yMid,
+        z + frame.dir.z * ((leg - thick) / 2) + side.z * (thick / 2 + gap),
+        frame.dir,
+        side
+      );
+    };
+    const ceilingMm = ceilingThicknessMmForWall(wall, instance.project?.rooms);
+    const ceilingDrop = Math.min(wallHeight * 0.45, Math.max(0.02, ceilingMm * scale));
+    const soffit = hasCutL ? shapeTop : wallHeight - ceilingDrop;
+    place(ends.xOuter, 0, { x: 0, z: -1 }, y1);
+    place(ends.xInner, wallThickness, { x: 0, z: 1 }, Math.min(y1, soffit));
+  };
+
+  if (hasStart45) {
+    addVerticalAngle(true, startOther, startCutOnInner, startMiterXs, startCutYMin, startCutYMax);
+  }
+  if (hasEnd45) {
+    addVerticalAngle(false, endOther, endCutOnInner, endMiterXs, endCutYMin, endCutYMax);
+  }
+
+  const kept = wallMesh.children.some((child) => child.material === material);
+  if (!kept) material.dispose();
 }
 
 /**
@@ -2573,7 +2814,7 @@ function decorateSlideLeaf(instance, leaf, {
   addSlideLeafHandle(instance, leaf, doorWidth, doorHeight, doorThickness, scale, handleOnRight, faceZSign);
 }
 
-function addDockSkinBox(instance, parent, material, width, height, depth, x, doorY, sectionTop) {
+function addDockSkinBox(instance, parent, material, width, height, depth, x, doorY, sectionTop, z = 0) {
   if (width <= 0.02 || height <= 0.01) return null;
   const mesh = addDoorBox(
     instance,
@@ -2584,7 +2825,7 @@ function addDockSkinBox(instance, parent, material, width, height, depth, x, doo
     depth,
     x,
     doorY - sectionTop,
-    0
+    z
   );
   mesh.userData.isDockSkin = true;
   mesh.userData.dockSectionTop = sectionTop;
@@ -2599,10 +2840,11 @@ function addDockSectionSkin(instance, section, {
   leafT,
   rects,
   material,
+  z = 0,
 }) {
   const overlapping = rects.filter((rect) => rect.top > bottom + 0.01 && rect.bottom < top - 0.01);
   if (overlapping.length === 0) {
-    addDockSkinBox(instance, section, material, leafW, top - bottom, leafT, 0, (bottom + top) / 2, top);
+    addDockSkinBox(instance, section, material, leafW, top - bottom, leafT, 0, (bottom + top) / 2, top, z);
     return;
   }
   const holes = overlapping.map((rect) => ({ left: rect.left, right: rect.right }));
@@ -2617,7 +2859,8 @@ function addDockSectionSkin(instance, section, {
       leafT,
       (span.left + span.right) / 2,
       (bottom + top) / 2,
-      top
+      top,
+      z
     );
   });
   overlapping.forEach((rect) => {
@@ -2637,7 +2880,8 @@ function addDockSectionSkin(instance, section, {
         leafT,
         (x0 + x1) / 2,
         (y0 + y1) / 2,
-        top
+        top,
+        z
       );
     });
   });
@@ -2721,6 +2965,17 @@ export function applySectionalDockPose(leaf, travel) {
     section.position.z = rail.faceSign * pose.face;
     section.rotation.x = rail.faceSign * pose.angle;
   });
+  const cables = leaf.userData.liftCables;
+  const shaftY = leaf.userData.cableShaftY;
+  if (cables?.length && sections[0] && Number.isFinite(shaftY)) {
+    const bottom = sections[0].position.y - rail.sectionH * Math.cos(sections[0].rotation.x);
+    cables.forEach((cable) => {
+      const len = Math.max(0.05, shaftY - bottom);
+      const base = cable.userData.baseLen || len;
+      cable.scale.y = len / base;
+      cable.position.y = bottom + len / 2;
+    });
+  }
   let doorRoot = leaf.parent;
   while (doorRoot && !(doorRoot.userData?.isDoor && doorRoot.userData?.doorId)) {
     doorRoot = doorRoot.parent;
@@ -2895,43 +3150,14 @@ function createSectionalDockAssembly(instance, {
   const sealH = mmToWorld(scale, d.DOCK_SEAL_MM ?? 26);
   const headerH = mmToWorld(scale, d.DOCK_HEADER_MM ?? 58);
 
-  const doorFinish = THREE_CONFIG.MATERIALS.DOOR || {};
-  const panelMat = makeStdMaterial(instance.THREE, doorFinish, {
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1,
-  });
-  const grooveMat = makeStdMaterial(instance.THREE, {
-    color: 0x3c444c,
-    roughness: 0.72,
-    metalness: 0.08,
-    envMapIntensity: 0.12,
-  });
-  const trackMat = makeStdMaterial(instance.THREE, THREE_CONFIG.MATERIALS.DOOR_HARDWARE || {}, {
-    color: 0x2e3338,
-    roughness: 0.46,
-    metalness: 0.4,
-  });
-  const hingeMat = makeStdMaterial(instance.THREE, THREE_CONFIG.MATERIALS.DOOR_HARDWARE || {}, {
-    color: 0x1c1f22,
-    roughness: 0.4,
-    metalness: 0.32,
-  });
-  const clipMat = makeStdMaterial(instance.THREE, THREE_CONFIG.MATERIALS.DOOR_ALUMINUM || {}, {
-    color: 0xc5ced6,
-    metalness: 0.72,
-    roughness: 0.28,
-  });
-  const sealMat = makeStdMaterial(instance.THREE, {
-    color: 0x2a2e32,
-    roughness: 0.84,
-    metalness: 0.02,
-  });
-  const headerMat = makeStdMaterial(instance.THREE, THREE_CONFIG.MATERIALS.DOOR_ALUMINUM || {}, {
-    color: 0x8a939b,
-    metalness: 0.55,
-    roughness: 0.38,
-  });
+  const look = createDoorLook(instance.THREE);
+  const panelMat = look.leaf;
+  const grooveMat = look.gasket;
+  const trackMat = look.galv;
+  const hingeMat = look.galv;
+  const clipMat = look.alu;
+  const sealMat = look.black;
+  const headerMat = look.white;
 
   const rects = dockWindowRects(door.windows, leafW, doorHeight, scale);
   const pointInWindow = (x, y) => rects.some((rect) => (
@@ -3098,13 +3324,19 @@ function createSectionalDockAssembly(instance, {
     const section = new instance.THREE.Object3D();
     section.userData.isDockSection = true;
     const toY = (doorY) => doorY - top;
+    const skinT = Math.min(mmToWorld(scale, 14), leafT * 0.22);
+    const backT = Math.min(mmToWorld(scale, 8), leafT * 0.16);
+    const coreT = Math.max(mmToWorld(scale, 16), leafT - skinT - backT);
+    const frontZ = faceSign * (coreT / 2 + skinT / 2);
+    const backZ = -faceSign * (coreT / 2 + backT / 2);
     addDockSectionSkin(instance, section, {
-      bottom,
-      top,
-      leafW,
-      leafT,
-      rects,
-      material: panelMat,
+      bottom, top, leafW, leafT: coreT, rects, material: look.foam, z: 0,
+    });
+    addDockSectionSkin(instance, section, {
+      bottom, top, leafW, leafT: skinT, rects, material: panelMat, z: frontZ,
+    });
+    addDockSectionSkin(instance, section, {
+      bottom, top, leafW, leafT: backT, rects, material: look.white, z: backZ,
     });
     const drawGroove = i > 0;
     if (drawGroove) {
@@ -3120,19 +3352,19 @@ function createSectionalDockAssembly(instance, {
           section,
           grooveMat,
           spanW,
-          grooveH,
-          leafT * 0.78,
+          Math.min(grooveH, mmToWorld(scale, 8)),
+          mmToWorld(scale, 6),
           (span.left + span.right) / 2,
           toY(grooveMid),
-          0
+          faceSign * (leafT / 2)
         );
       });
     }
 
-    const midY = (bottom + top) / 2;
-    [-1, 1].forEach((side) => {
-      const hx = side * (leafW / 2 - hingeW * 0.2);
-      if (!pointInWindow(hx, midY)) {
+    if (i > 0) {
+      [-0.5, -0.17, 0.17, 0.5].forEach((fx) => {
+        const hx = fx * (leafW - mmToWorld(scale, 80));
+        if (pointInWindow(hx, top - sectionH * 0.15)) return;
         addDoorBox(
           instance,
           section,
@@ -3141,14 +3373,16 @@ function createSectionalDockAssembly(instance, {
           hingeH,
           hingeD,
           hx,
-          toY(midY),
-          faceSign * (leafT / 2 + hingeD / 2)
+          toY(top),
+          -faceSign * (leafT / 2 + hingeD / 2)
         );
-      }
+      });
+    }
+    [-1, 1].forEach((side) => {
       addDoorCylinder(
         instance,
         section,
-        hingeMat,
+        look.steel,
         rollerR,
         rollerLen,
         side * (leafW / 2 + rollerLen * 0.15),
@@ -3222,6 +3456,16 @@ function createSectionalDockAssembly(instance, {
   leaf.userData.travel = 0;
   leaf.userData.travelOpen = travelOpen;
   leaf.userData.travelProxy = { t: 0 };
+  const gear = addSectionalHeadgear(instance.THREE, look, frame, {
+    width: leafW,
+    yTop,
+    yBottom,
+    faceSign,
+    scale,
+    ceilingInnerLocal,
+  });
+  leaf.userData.liftCables = gear.cables;
+  leaf.userData.cableShaftY = gear.shaftY;
   leaf.visible = true;
   applySectionalDockPose(leaf, 0);
 
@@ -3689,141 +3933,46 @@ export function createDoorMesh(instance, door, wall) {
   const doorWidthMultiplier = isDoubleSidedSlide ? 1.0 : isSlideDoor ? 0.95 : isCurtainDoor ? 1.0 : 1.05;
   const doorWidth = width * scale * doorWidthMultiplier;
   const doorThickness = thickness * instance.scalingFactor;
-  const doorMaterial = createDoorLeafMaterial(instance.THREE, instance.renderer, {
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1,
-  });
+  const look = createDoorLook(instance.THREE);
+  const faceSign = adjustedSide === 'interior' ? 1 : -1;
+  const leafDepth = Math.max(doorThickness, mmToWorld(scale, 70));
   if (door_type === 'slide') {
     if (configuration === 'double_sided') {
       // Create double sliding doors
       // Each panel should be exactly half the door width so they touch edge-to-edge when closed
       const halfWidth = doorWidth / 2; // Exactly half - no gap, no overlap
-      // Create a door container
       const doorContainer = new instance.THREE.Object3D();
-      // Position door centered vertically on wall opening (consistent for all door types)
       doorContainer.position.set(doorPosX, doorYPosition, doorPosZ);
       doorContainer.rotation.y = -wallAngle;
-      
-      // Create both door panels with window holes
-      // Windows are positioned relative to the full door (position_x: 0 to 1)
-      // Left panel covers position_x: 0 to 0.5, right panel covers position_x: 0.5 to 1.0
-      // Check if windows span across the center - if so, they need cutouts in both panels
-      const fullDoorWidth = doorWidth; // Full door width for window span calculation
-      const leftDoorWindows = [];
-      const rightDoorWindows = [];
-      
-      (door.windows || []).forEach(w => {
-        // Calculate window bounds in full door coordinate system
-        // Full door extends from -fullDoorWidth/2 to +fullDoorWidth/2
-        const windowCenterX = (w.position_x - 0.5) * fullDoorWidth;
-        const windowWidth_scaled = w.width * scale;
-        const windowLeft = windowCenterX - windowWidth_scaled / 2;
-        const windowRight = windowCenterX + windowWidth_scaled / 2;
-        
-        // Left panel extends from -fullDoorWidth/2 to 0
-        // Right panel extends from 0 to +fullDoorWidth/2
-        const leftPanelLeft = -fullDoorWidth / 2;
-        const leftPanelRight = 0;
-        const rightPanelLeft = 0;
-        const rightPanelRight = fullDoorWidth / 2;
-        
-        // Check if window overlaps with left panel
-        if (windowRight > leftPanelLeft && windowLeft < leftPanelRight) {
-          // Calculate the portion of window on left panel
-          const leftWindowLeft = Math.max(windowLeft, leftPanelLeft);
-          const leftWindowRight = Math.min(windowRight, leftPanelRight);
-          const leftWindowWidth = leftWindowRight - leftWindowLeft;
-          const leftWindowCenterX = (leftWindowLeft + leftWindowRight) / 2;
-          
-          // Convert to position_x relative to left panel (0 to 1)
-          // Left panel extends from -halfWidth to 0 in full door coordinates
-          // In panel coordinates: -halfWidth maps to 0, 0 maps to 1
-          // position_x = 0.5 means center of panel, 1.0 means right edge (at center of full door)
-          // Formula: position_x = (centerX - leftPanelLeft) / halfWidth
-          // Since leftPanelLeft = -halfWidth, this becomes: (centerX + halfWidth) / halfWidth
-          const leftPanelPositionX = (leftWindowCenterX - leftPanelLeft) / halfWidth;
-          
-          // Create partial window for left panel with adjusted width
-          leftDoorWindows.push({
-            ...w,
-            position_x: leftPanelPositionX,
-            width: leftWindowWidth / scale  // Convert back to unscaled width
-          });
-        }
-        
-        // Check if window overlaps with right panel
-        if (windowRight > rightPanelLeft && windowLeft < rightPanelRight) {
-          // Calculate the portion of window on right panel
-          const rightWindowLeft = Math.max(windowLeft, rightPanelLeft);
-          const rightWindowRight = Math.min(windowRight, rightPanelRight);
-          const rightWindowWidth = rightWindowRight - rightWindowLeft;
-          const rightWindowCenterX = (rightWindowLeft + rightWindowRight) / 2;
-          
-          // Convert to position_x relative to right panel (0 to 1)
-          // Right panel extends from 0 to +halfWidth in full door coordinates
-          // In panel coordinates: 0 maps to 0, +halfWidth maps to 1
-          // position_x = 0.5 means center of panel, 0.0 means left edge (at center of full door)
-          // Formula: position_x = (centerX - rightPanelLeft) / halfWidth
-          // Since rightPanelLeft = 0, this becomes: centerX / halfWidth
-          const rightPanelPositionX = (rightWindowCenterX - rightPanelLeft) / halfWidth;
-          
-          // Create partial window for right panel with adjusted width
-          rightDoorWindows.push({
-            ...w,
-            position_x: rightPanelPositionX,
-            width: rightWindowWidth / scale  // Convert back to unscaled width
-          });
-        }
+      const leafZ = slideLeafOffsetZ(adjustedSide, wallDepth, leafDepth, scale) + faceSign * mmToWorld(scale, 18);
+      const leftDoor = buildInsulatedLeaf(instance.THREE, look, {
+        style: 'slide',
+        width: halfWidth,
+        height: doorHeight,
+        depth: leafDepth,
+        faceSign,
+        handleOnRight: true,
+        windows: leafLocalWindows(door.windows, doorWidth, -halfWidth / 2, halfWidth, scale),
+        scale,
       });
-      
-      // Windows are already adjusted for each panel with correct width and position
-      const adjustedLeftWindows = leftDoorWindows;
-      const adjustedRightWindows = rightDoorWindows;
-      
-      // Create doors without offsetX - we'll position them manually
-      // BoxGeometry is centered at origin, so a door of width 'halfWidth' extends from -halfWidth/2 to +halfWidth/2
-      const leftDoor = createDoorWithWindows(
-        instance,
-        halfWidth,
-        doorHeight,
-        doorThickness,
-        doorMaterial,
-        adjustedLeftWindows,
+      const rightDoor = buildInsulatedLeaf(instance.THREE, look, {
+        style: 'slide',
+        width: halfWidth,
+        height: doorHeight,
+        depth: leafDepth,
+        faceSign,
+        handleOnRight: false,
+        windows: leafLocalWindows(door.windows, doorWidth, halfWidth / 2, halfWidth, scale),
         scale,
-        0  // No offset - position manually
-      );
-      const rightDoor = createDoorWithWindows(
-        instance,
-        halfWidth,
-        doorHeight,
-        doorThickness,
-        doorMaterial,
-        adjustedRightWindows,
-        scale,
-        0  // No offset - position manually
-      );
-      
-      // Position doors within the container so they touch edge-to-edge when closed
-      // BoxGeometry is centered at origin, so:
-      // - Left door: center at -halfWidth/2, extends from -halfWidth to 0
-      // - Right door: center at +halfWidth/2, extends from 0 to +halfWidth
-      // They touch perfectly at x=0 (right edge of left door touches left edge of right door)
-      // The wall extrudes from local z=0 (database line / outer face) to z=wallDepth (inner
-      // face), so the interior panel sits past +wallDepth and the exterior panel below 0.
-      // These two were swapped, which mounted every sliding door on the opposite face.
-      const leafZ = slideLeafOffsetZ(adjustedSide, wallDepth, doorThickness, scale);
-      leftDoor.position.set(-halfWidth/2, 0, leafZ);
-      rightDoor.position.set(halfWidth/2, 0, leafZ);
-      // Store original positions
-      leftDoor.userData.origPosition = { x: leftDoor.position.x, z: leftDoor.position.z };
-      rightDoor.userData.origPosition = { x: rightDoor.position.x, z: rightDoor.position.z };
+      });
+      leftDoor.position.set(-halfWidth / 2, 0, leafZ);
+      rightDoor.position.set(halfWidth / 2, 0, leafZ);
+      leftDoor.userData.origPosition = { x: leftDoor.position.x, z: leafZ };
+      rightDoor.userData.origPosition = { x: rightDoor.position.x, z: leafZ };
       leftDoor.userData.isSlidingLeaf = true;
       rightDoor.userData.isSlidingLeaf = true;
-      // Add to container
       doorContainer.add(leftDoor);
       doorContainer.add(rightDoor);
-      // Register as a door object with metadata
       doorContainer.userData.isDoor = true;
       doorContainer.userData.doorId = `door_${door.id}`;
       doorContainer.userData.doorInfo = {
@@ -3833,48 +3982,24 @@ export function createDoorMesh(instance, door, wall) {
       };
       instance.doorObjects.push(doorContainer);
       instance.doorStates.set(`door_${door.id}`, false);
-      
-      // Add window glass to double slide door panels
-      // For slide doors, glass should be at z = 0 (center of door thickness)
-      // Use adjusted windows (with position_x relative to each panel) for correct positioning
-      if (adjustedLeftWindows.length > 0) {
-        addWindowGlass(instance, leftDoor, adjustedLeftWindows, halfWidth, doorHeight, doorThickness, scale, 0, 0);
-      }
-      if (adjustedRightWindows.length > 0) {
-        addWindowGlass(instance, rightDoor, adjustedRightWindows, halfWidth, doorHeight, doorThickness, scale, 0, 0);
-      }
-
-      const faceZSign = adjustedSide === 'interior' ? 1 : -1;
-      const trackZ = slideTrackOffsetZ(adjustedSide, wallDepth, scale);
-      decorateSlideLeaf(instance, leftDoor, {
-        doorWidth: halfWidth,
-        doorHeight,
-        doorThickness,
+      addColdRoomSurround(instance.THREE, look, doorContainer, {
+        openingW: cutoutWidth,
+        openingH: doorHeight,
+        wallDepth,
+        faceSign,
         scale,
-        handleOnRight: true,
-        faceZSign,
-        trackZ,
-        leafZ,
-      });
-      decorateSlideLeaf(instance, rightDoor, {
-        doorWidth: halfWidth,
-        doorHeight,
-        doorThickness,
-        scale,
-        handleOnRight: false,
-        faceZSign,
-        trackZ,
-        leafZ,
+        style: 'slide',
       });
       const slideDistance = halfWidth * 0.9;
-      addSlideDoorTrack(instance, doorContainer, {
-        openingWidth: doorWidth,
-        doorHeight,
+      addSlideRunningGear(instance.THREE, look, doorContainer, [leftDoor, rightDoor], {
+        openingW: doorWidth,
+        openingH: doorHeight,
         scale,
-        zPos: trackZ,
-        faceZSign,
+        faceSign,
         slideSign: 0,
         extraTravel: slideDistance * 2,
+        leafZ,
+        leafDepth,
       });
       return doorContainer;
     } else {
@@ -3885,27 +4010,22 @@ export function createDoorMesh(instance, door, wall) {
       doorContainer.position.set(doorPosX, doorYPosition, doorPosZ);
       doorContainer.rotation.y = -wallAngle;
       
-      // Create door with window holes (like swing doors)
-      const doorMesh = createDoorWithWindows(
-        instance,
-        doorWidth,
-        doorHeight,
-        doorThickness,
-        doorMaterial,
-        door.windows || [],
+      const slideDirectionSign = adjustedSlideDirection === 'right' ? 1 : -1;
+      const leafZ = slideLeafOffsetZ(adjustedSide, wallDepth, leafDepth, scale) + faceSign * mmToWorld(scale, 18);
+      const doorMesh = buildInsulatedLeaf(instance.THREE, look, {
+        style: 'slide',
+        width: doorWidth,
+        height: doorHeight,
+        depth: leafDepth,
+        faceSign,
+        handleOnRight: slideDirectionSign < 0,
+        windows: leafLocalWindows(door.windows, doorWidth, 0, doorWidth, scale),
         scale,
-        0
-      );
-      
-      // Position door at wall face. The wall extrudes from local z=0 (database line / outer
-      // face) to z=wallDepth (inner face), so interior mounts past +wallDepth and exterior
-      // below 0. These were swapped, mounting sliding doors on the opposite face.
-      doorMesh.position.z = slideLeafOffsetZ(adjustedSide, wallDepth, doorThickness, scale);
+      });
+      doorMesh.position.z = leafZ;
       doorContainer.add(doorMesh);
-      // Store original position
-      doorMesh.userData.origPosition = { x: 0, z: doorMesh.position.z };
+      doorMesh.userData.origPosition = { x: 0, z: leafZ };
       doorMesh.userData.isSlidingLeaf = true;
-      // Register as a door object with metadata
       doorContainer.userData.isDoor = true;
       doorContainer.userData.doorId = `door_${door.id}`;
       doorContainer.userData.doorInfo = {
@@ -3915,35 +4035,24 @@ export function createDoorMesh(instance, door, wall) {
       };
       instance.doorObjects.push(doorContainer);
       instance.doorStates.set(`door_${door.id}`, false);
-      
-      // Add window glass to single slide door
-      // For slide doors, glass should be at z = 0 (center of door thickness) in doorMesh local space
-      if (door.windows && door.windows.length > 0) {
-        addWindowGlass(instance, doorMesh, door.windows, doorWidth, doorHeight, doorThickness, scale, 0, 0);
-      }
-
-      const slideDirectionSign = adjustedSlideDirection === 'right' ? 1 : -1;
-      const slideDistance = doorWidth * 0.9;
-      const faceZSign = adjustedSide === 'interior' ? 1 : -1;
-      const trackZ = slideTrackOffsetZ(adjustedSide, wallDepth, scale);
-      decorateSlideLeaf(instance, doorMesh, {
-        doorWidth,
-        doorHeight,
-        doorThickness,
+      addColdRoomSurround(instance.THREE, look, doorContainer, {
+        openingW: cutoutWidth,
+        openingH: doorHeight,
+        wallDepth,
+        faceSign,
         scale,
-        handleOnRight: slideDirectionSign < 0,
-        faceZSign,
-        trackZ,
-        leafZ: doorMesh.position.z,
+        style: 'slide',
       });
-      addSlideDoorTrack(instance, doorContainer, {
-        openingWidth: doorWidth,
-        doorHeight,
+      const slideDistance = doorWidth * 0.9;
+      addSlideRunningGear(instance.THREE, look, doorContainer, [doorMesh], {
+        openingW: doorWidth,
+        openingH: doorHeight,
         scale,
-        zPos: trackZ,
-        faceZSign,
+        faceSign,
         slideSign: slideDirectionSign,
         extraTravel: slideDistance,
+        leafZ,
+        leafDepth,
       });
       return doorContainer;
     }
@@ -3962,87 +4071,47 @@ export function createDoorMesh(instance, door, wall) {
       const rightPivot = new instance.THREE.Object3D();
       rightPivot.position.set(cutoutWidth/2 - 0.1, 0, 0);
       doorContainer.add(rightPivot);
-      // Create door panels with window holes
-      // Left panel: windows on left half of door
-      // For double-sided swing doors, edge lines should be created with offsetX=0
-      // because the geometry translation will position them correctly
-      // Panel geometry uses offsetX to position windows correctly, then is translated to final position
-      const leftPanelWindows = (door.windows || []).filter(w => (w.position_x - 0.5) * doorWidth < 0);
-      const leftPanel = createDoorWithWindows(
-        instance,
-        halfWidth,
-        doorHeight,
-        doorThickness,
-        doorMaterial,
-        leftPanelWindows,
+      const panelW = Math.max(halfWidth - mmToWorld(scale, 16), halfWidth * 0.9);
+      const leafZ = faceSign > 0
+        ? wallDepth + mmToWorld(scale, 28) - leafDepth / 2
+        : -mmToWorld(scale, 28) + leafDepth / 2;
+      const leftSpin = new instance.THREE.Group();
+      const leftLeaf = buildInsulatedLeaf(instance.THREE, look, {
+        style: 'swing',
+        width: panelW,
+        height: doorHeight,
+        depth: leafDepth,
+        faceSign,
+        hingeOnRight: false,
+        windows: leafLocalWindows(door.windows, doorWidth, -doorWidth / 4, panelW, scale),
         scale,
-        halfWidth / 2, // Offset to align panel geometry with door center (for window positioning)
-        0 // Edge lines offset: 0 (will be positioned by geometry translation)
-      );
-      // Translate left panel geometry to correct position
-      // Panel geometry: already spans from X=0 to X=halfWidth (due to offsetX)
-      // Edge lines: span from X=-halfWidth/2 to X=+halfWidth/2 (due to edgeLineOffsetX=0)
-      // Final position: both should span from X=0 to X=halfWidth
-      // So: panel needs no X translation, edge lines need +halfWidth/2 X translation
-      // For Z positioning: door front face should be at wallDepth/2 (on wall surface)
-      // Door back face should be at wallDepth/2 - doorThickness
-      // Edge lines: front at +doorThickness/2, back at -doorThickness/2
-      // To position correctly: translate front from +doorThickness/2 to wallDepth/2
-      //                        translate back from -doorThickness/2 to wallDepth/2 - doorThickness
-      // This means: translate by (wallDepth/2 - doorThickness/2) for front
-      //             translate by (wallDepth/2 - doorThickness/2) for back (same translation)
-      leftPanel.children.forEach(child => {
-        if (child.geometry && !child.isLineSegments2) {
-          child.geometry.translate(0, 0, (wallDepth / 2) - (doorThickness / 2));
-        } else if (child.isLineSegments2) {
-          child.geometry.applyMatrix4(new instance.THREE.Matrix4().makeTranslation(halfWidth / 2, 0, 0));
-        }
       });
-      leftPanel.position.set(0, 0, 0);
-      
-      // Right panel: windows on right half of door
-      // For double-sided swing doors, edge lines should be created with offsetX=0
-      // because the geometry translation will position them correctly
-      const rightPanelWindows = (door.windows || []).filter(w => (w.position_x - 0.5) * doorWidth >= 0);
-      const rightPanel = createDoorWithWindows(
-        instance,
-        halfWidth,
-        doorHeight,
-        doorThickness,
-        doorMaterial,
-        rightPanelWindows,
+      leftLeaf.position.set(-doorWidth / 4 - leftPivot.position.x, 0, leafZ);
+      leftSpin.add(leftLeaf);
+      const rightSpin = new instance.THREE.Group();
+      const rightLeaf = buildInsulatedLeaf(instance.THREE, look, {
+        style: 'swing',
+        width: panelW,
+        height: doorHeight,
+        depth: leafDepth,
+        faceSign,
+        hingeOnRight: true,
+        windows: leafLocalWindows(door.windows, doorWidth, doorWidth / 4, panelW, scale),
         scale,
-        -halfWidth / 2, // Offset to align panel geometry with door center (for window positioning)
-        0 // Edge lines offset: 0 (will be positioned by geometry translation)
-      );
-      // Translate right panel geometry to correct position
-      // Panel geometry: already spans from X=-halfWidth to X=0 (due to offsetX)
-      // Edge lines: span from X=-halfWidth/2 to X=+halfWidth/2 (due to edgeLineOffsetX=0)
-      // Final position: both should span from X=-halfWidth to X=0
-      // So: panel needs no X translation, edge lines need -halfWidth/2 X translation
-      // For Z positioning: door front face should be at wallDepth/2 (on wall surface)
-      // Door back face should be at wallDepth/2 - doorThickness
-      rightPanel.children.forEach(child => {
-        if (child.geometry && !child.isLineSegments2) {
-          child.geometry.translate(0, 0, (wallDepth / 2) - (doorThickness / 2));
-        } else if (child.isLineSegments2) {
-          child.geometry.applyMatrix4(new instance.THREE.Matrix4().makeTranslation(-halfWidth / 2, 0, 0));
-        }
       });
-      rightPanel.position.set(0, 0, 0);
-      
-      leftPivot.add(leftPanel);
-      rightPivot.add(rightPanel);
-      
-      // Add window glass to panels
-      // For double swing doors, the door panel geometry is translated by +(wallDepth / 2) in z
-      // So the glass should also be at z = wallDepth/2 in the panel's local space to match
-      if (leftPanelWindows.length > 0) {
-        addWindowGlass(instance, leftPanel, leftPanelWindows, halfWidth, doorHeight, doorThickness, scale, halfWidth / 2, wallDepth / 2 - doorThickness / 2);
-      }
-      if (rightPanelWindows.length > 0) {
-        addWindowGlass(instance, rightPanel, rightPanelWindows, halfWidth, doorHeight, doorThickness, scale, -halfWidth / 2, wallDepth / 2 - doorThickness / 2);
-      }
+      rightLeaf.position.set(doorWidth / 4 - rightPivot.position.x, 0, leafZ);
+      rightSpin.add(rightLeaf);
+      leftPivot.add(leftSpin);
+      rightPivot.add(rightSpin);
+      addColdRoomSurround(instance.THREE, look, doorContainer, {
+        openingW: cutoutWidth,
+        openingH: doorHeight,
+        wallDepth,
+        faceSign,
+        scale,
+        style: 'swing',
+        doubleSwing: true,
+      });
       
       doorContainer.userData.isDoor = true;
       doorContainer.userData.doorId = `door_${door.id}`;
@@ -4070,27 +4139,33 @@ export function createDoorMesh(instance, door, wall) {
       const pivot = new instance.THREE.Object3D();
       pivot.position.set(pivotX, 0, 0);
       doorContainer.add(pivot);
-      // Create door with window holes
-      const offsetX = effectiveHingeOnRight ? -doorWidth/2 : doorWidth/2;
-      const doorPanel = createDoorWithWindows(
-        instance,
-        doorWidth,
-        doorHeight,
-        doorThickness,
-        doorMaterial,
-        door.windows || [],
+      const leafW = Math.max(doorWidth - mmToWorld(scale, 28), doorWidth * 0.9);
+      const leafZ = faceSign > 0
+        ? wallDepth + mmToWorld(scale, 28) - leafDepth / 2
+        : -mmToWorld(scale, 28) + leafDepth / 2;
+      const doorPanel = new instance.THREE.Group();
+      const leaf = buildInsulatedLeaf(instance.THREE, look, {
+        style: 'swing',
+        width: leafW,
+        height: doorHeight,
+        depth: leafDepth,
+        faceSign,
+        hingeOnRight: effectiveHingeOnRight,
+        windows: leafLocalWindows(door.windows, doorWidth, 0, leafW, scale),
         scale,
-        offsetX
-      );
-      doorPanel.position.set(0, 0, +(wallDepth / 2));
+      });
+      leaf.position.set(-pivot.position.x, 0, leafZ);
+      doorPanel.add(leaf);
       pivot.add(doorPanel);
-      
-      // Add window glass in the holes
-      // For swing doors, the door panel is positioned at z = wallDepth/2 in pivot's local space
-      // But the glass should be at z = 0 in the door panel's local space (centered in door thickness)
-      if (door.windows && door.windows.length > 0) {
-        addWindowGlass(instance, doorPanel, door.windows, doorWidth, doorHeight, doorThickness, scale, offsetX, 0);
-      }
+      addColdRoomSurround(instance.THREE, look, doorContainer, {
+        openingW: cutoutWidth,
+        openingH: doorHeight,
+        wallDepth,
+        faceSign,
+        scale,
+        style: 'swing',
+        hingeOnRight: effectiveHingeOnRight,
+      });
       
       doorContainer.userData.isDoor = true;
       doorContainer.userData.doorId = `door_${door.id}`;
@@ -4132,6 +4207,14 @@ export function createDoorMesh(instance, door, wall) {
     });
     doorContainer.add(frame);
     doorContainer.add(leaf);
+    addColdRoomSurround(instance.THREE, look, doorContainer, {
+      openingW: cutoutWidth,
+      openingH: doorHeight,
+      wallDepth,
+      faceSign,
+      scale,
+      style: 'dock',
+    });
     doorContainer.userData.isDoor = true;
     doorContainer.userData.doorId = `door_${door.id}`;
     doorContainer.userData.doorInfo = {

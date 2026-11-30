@@ -202,7 +202,7 @@ export const MANUAL_SECTIONS = [
         group: 'projects',
         roles: ['admin', 'drafter'],
         title: 'Create a project',
-        keywords: 'create new project width length height wall thickness import dwg pdf dxf folder',
+        keywords: 'create new project width length height wall thickness import dwg dxf folder',
         blocks: [
             { type: 'img', src: '/manual/03-create-project.png', alt: 'Create New Project form', caption: 'Name, site size, wall thickness, then **Create Project**.' },
             { type: 'h3', text: 'Blank project' },
@@ -214,15 +214,14 @@ export const MANUAL_SECTIONS = [
                 'Click **Create Project**.',
                 'If folders exist, pick one, create a new folder, or skip.',
             ] },
-            { type: 'h3', text: 'Import from DWG / PDF' },
+            { type: 'h3', text: 'Import a drawing' },
             { type: 'steps', items: [
-                'On the create form, scroll to **or import from plan**.',
-                'Prefer DWG or DXF. For a PDF, set the page if it is not page 1.',
-                'Enter the project name above, then click **Import plan**.',
-                'Review the detected walls and rooms, then import.',
-                'Check snap, wall type, and room outlines before you generate panels.',
+                'On the create form, choose **Import drawing**.',
+                'Drop a DWG or DXF onto the box, or click to browse.',
+                'The project name fills in from the file. Change it if you want.',
+                'Click **Import and open**. The screen stays up until the project opens.',
+                'Add rooms in the project, then check the walls before you generate panels.',
             ] },
-            { type: 'note', text: 'The import block may show **In development**. The button still runs **Import plan**. Imported geometry is a starting point.' },
         ],
     },
     {
@@ -326,7 +325,7 @@ export const MANUAL_SECTIONS = [
         group: 'draw',
         roles: ['admin', 'drafter'],
         title: 'Add Wall',
-        keywords: 'add wall partition height thickness snap length finishes ppgi deduct auto-split',
+        keywords: 'add wall partition height thickness snap length finishes ppgi auto-split',
         blocks: [
             { type: 'img', src: '/manual/06-drawing-tools.png', alt: 'Drawing Tools in edit mode', caption: '**Add Wall**, **Edit Wall**, **Merge Walls**, **Split Wall**, **Define Room**, **Add Door**, **Edit Door**.' },
             { type: 'steps', items: [
@@ -340,7 +339,6 @@ export const MANUAL_SECTIONS = [
             ] },
             { type: 'table', headers: ['Option', 'What it does'], rows: [
                 ['Wall Type', 'Wall or Partition'],
-                ['Deduct new wall thickness from host at free corners', 'Shortens the host so the new wall sits flush'],
                 ['Auto-split walls at intersections', 'Cuts existing walls where the new wall crosses them'],
                 ['Face Finishes', 'Inner and outer material (PPGI, S/Steel, PVC) and sheet thickness'],
             ] },
