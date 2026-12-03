@@ -113,7 +113,7 @@ export const THREE_CONFIG = {
     /** Flush with wall bottoms (was -0.5 → huge under-wall gap). */
     STUDIO_GROUND_Y: 0,
     STUDIO_GROUND_SIZE: 80000,
-    CONTACT_SHADOW: true,
+    CONTACT_SHADOW: false,
     /** Off: dual ground planes z-fight while orbiting (blinks; zoom-in hides it) */
     STUDIO_PAD: false,
     USE_IBL: true,

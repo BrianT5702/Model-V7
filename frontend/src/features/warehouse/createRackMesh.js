@@ -113,6 +113,33 @@ export function createWarehouseRackGroup(THREE, rack, {
     const uprightXs = spans.length
         ? [spans[0].start, ...spans.map((span) => span.end)]
         : [-length / 2, length / 2];
+    const isCantilever = rack.rack_type === 'cantilever';
+    if (isCantilever) {
+        const arm = Math.min(depth / 2, Math.max(80 * scale, (Number(rack.bay_width_mm) || depth / 4) * scale));
+        const yellow = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.45, roughness: 0.4 });
+        const pieceMat = new THREE.MeshStandardMaterial({
+            color: 0x94a3b8,
+            transparent: true,
+            opacity: 0.35,
+            metalness: 0.2,
+            roughness: 0.6,
+        });
+        uprightXs.forEach((x) => {
+            addBox(THREE, group, yellow, post * 1.4, height, post * 1.4, x, height / 2, 0);
+        });
+        for (let level = 1; level <= levels; level += 1) {
+            const y = customShelfY(level, levels, height, beam, scale);
+            uprightXs.forEach((x) => {
+                addBox(THREE, group, yellow, post * 2.2, beam * 0.7, arm, x, y, arm / 2);
+                addBox(THREE, group, yellow, post * 2.2, beam * 0.7, arm, x, y, -arm / 2);
+            });
+            if (depth / 2 > arm + 20 * scale) {
+                const stick = depth / 2 - arm;
+                addBox(THREE, group, pieceMat, length * 0.92, beam, stick, 0, y, arm + stick / 2);
+                addBox(THREE, group, pieceMat, length * 0.92, beam, stick, 0, y, -(arm + stick / 2));
+            }
+        }
+    } else {
     uprightXs.forEach((x) => {
         [-depth / 2 + post / 2, depth / 2 - post / 2].forEach((z) => {
             addBox(THREE, group, uprightMat, post, height, post, x, height / 2, z);
@@ -202,6 +229,7 @@ export function createWarehouseRackGroup(THREE, rack, {
         sprite.position.set(0, height + Math.max(0.6, 420 * scale), 0);
         sprite.scale.set(Math.max(length * 0.55, 3.2), Math.max(length * 0.16, 0.9), 1);
         group.add(sprite);
+    }
     }
 
     const theta = ((Number(rack.rotation_deg) || 0) * Math.PI) / 180;

@@ -350001,3 +350001,93 @@ INFO 2026-11-27 11:48:25,961 services 19840 27556 Updated base_elevation_mm for 
 INFO 2026-11-27 12:28:56,554 services 19840 15816 Updated base_elevation_mm for 0 wall(s)
 INFO 2026-11-27 14:54:43,669 autoreload 28196 6532 Watching for file changes with StatReloader
 INFO 2026-11-27 16:43:09,260 autoreload 13892 20788 Watching for file changes with StatReloader
+INFO 2026-12-03 09:17:48,070 autoreload 3880 32224 Watching for file changes with StatReloader
+INFO 2026-12-03 11:33:49,166 services 3880 21660 calculate_minimum_wall_height called with wall_ids: [16881, 16874, 16883, 16879, 16882]
+INFO 2026-12-03 11:33:49,168 services 3880 21660 Converted wall_ids to integers: [16881, 16874, 16883, 16879, 16882]
+INFO 2026-12-03 11:33:49,173 services 3880 21660 Found 5 walls
+INFO 2026-12-03 11:33:49,176 services 3880 21660 Calculated minimum wall height: 20000.0
+INFO 2026-12-03 11:34:07,261 views 3880 8472 Creating room with data: {'room_name': 'USABLE AREA', 'floor_type': 'None', 'floor_thickness': '0', 'floor_layers': 1, 'temperature': 0, 'temperature_min': 0, 'temperature_max': 0, 'height': 20000, 'height_min': 20000, 'height_max': 20000, 'base_elevation_mm': 0, 'allow_variable_wall_heights': False, 'remarks': '', 'walls': [16881, 16874, 16883, 16879, 16882], 'project': '614', 'room_points': [{'x': 0, 'y': 11050}, {'x': 0, 'y': 31000}, {'x': 2377.1078391407345, 'y': 31037.781840341253}, {'x': 2440.0775730428268, 'y': 23418.444038188092}, {'x': 6910.928680091374, 'y': 23418.444038188092}, {'x': 6973.898413993466, 'y': 30911.842372537067}, {'x': 31000, 'y': 31000}, {'x': 31000, 'y': 0}, {'x': 6000, 'y': 0}, {'x': 6000, 'y': 11050}], 'storey': 271}
+INFO 2026-12-03 11:34:07,268 services 3880 8472 create_room_with_height called with room_data: {'room_name': 'USABLE AREA', 'floor_type': 'None', 'floor_thickness': '0', 'floor_layers': 1, 'temperature': 0, 'temperature_min': 0, 'temperature_max': 0, 'height': 20000, 'height_min': 20000, 'height_max': 20000, 'base_elevation_mm': 0, 'allow_variable_wall_heights': False, 'remarks': '', 'walls': [16881, 16874, 16883, 16879, 16882], 'project': '614', 'room_points': [{'x': 0, 'y': 11050}, {'x': 0, 'y': 31000}, {'x': 2377.1078391407345, 'y': 31037.781840341253}, {'x': 2440.0775730428268, 'y': 23418.444038188092}, {'x': 6910.928680091374, 'y': 23418.444038188092}, {'x': 6973.898413993466, 'y': 30911.842372537067}, {'x': 31000, 'y': 31000}, {'x': 31000, 'y': 0}, {'x': 6000, 'y': 0}, {'x': 6000, 'y': 11050}], 'storey': 271}
+INFO 2026-12-03 11:34:07,288 services 3880 8472 Created room with ID: 948, height: 20000.0, allow_variable_wall_heights: False
+INFO 2026-12-03 11:34:07,295 services 3880 8472 Adding 5 walls to room
+INFO 2026-12-03 11:34:07,295 services 3880 8472 Converted wall IDs: [16881, 16874, 16883, 16879, 16882]
+INFO 2026-12-03 11:34:07,300 services 3880 8472 Found 5 walls to add to room
+INFO 2026-12-03 11:34:07,319 services 3880 8472 Added walls to room 948
+INFO 2026-12-03 11:34:07,319 services 3880 8472 update_wall_heights_for_room called with wall_ids: [16874, 16879, 16881, 16882, 16883], new_height: 20000.0, room_storey_id: 271
+INFO 2026-12-03 11:34:07,319 services 3880 8472 Converted wall_ids to integers: [16874, 16879, 16881, 16882, 16883]
+INFO 2026-12-03 11:34:07,319 services 3880 8472 Found 5 walls to update
+INFO 2026-12-03 11:34:07,319 services 3880 8472 Processing wall 16874: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:07,319 services 3880 8472 Wall 16874 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:07,319 services 3880 8472   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Wall 16874 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Wall 16874: updated to height = 20000.0
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Processing wall 16879: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Wall 16879 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:07,330 services 3880 8472   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Wall 16879 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Wall 16879: updated to height = 20000.0
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Processing wall 16881: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:07,330 services 3880 8472 Wall 16881 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:07,340 services 3880 8472   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:07,340 services 3880 8472 Wall 16881 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:07,342 services 3880 8472 Wall 16881: updated to height = 20000.0
+INFO 2026-12-03 11:34:07,342 services 3880 8472 Processing wall 16882: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:07,344 services 3880 8472 Wall 16882 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:07,344 services 3880 8472   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:07,344 services 3880 8472 Wall 16882 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:07,344 services 3880 8472 Wall 16882: updated to height = 20000.0
+INFO 2026-12-03 11:34:07,344 services 3880 8472 Processing wall 16883: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:07,344 services 3880 8472 Wall 16883 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:07,351 services 3880 8472   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:07,351 services 3880 8472 Wall 16883 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:07,352 services 3880 8472 Wall 16883: updated to height = 20000.0
+INFO 2026-12-03 11:34:07,352 services 3880 8472 Updated 5 walls total
+INFO 2026-12-03 11:34:07,352 services 3880 8472 Updated 5 walls for room 948
+INFO 2026-12-03 11:34:07,352 services 3880 8472 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-12-03 11:34:07,352 services 3880 8472 Updated base elevations for walls in room 948
+INFO 2026-12-03 11:34:07,362 views 3880 8472 Successfully created room 948 with height 20000.0
+INFO 2026-12-03 11:34:09,746 views 3880 28180 Updating room with data: {'id': 948, 'walls': [16874, 16879, 16881, 16882, 16883], 'ceiling_plan': None, 'floor_plan': None, 'ceiling_zones': [], 'zone_ceiling_plan': None, 'room_name': 'USABLE AREA', 'floor_type': 'None', 'floor_thickness': 0, 'floor_layers': 1, 'temperature': '0.00', 'temperature_min': '0.00', 'temperature_max': '0.00', 'height': 20000, 'height_min': 20000, 'height_max': 20000, 'base_elevation_mm': 0, 'allow_variable_wall_heights': False, 'exclude_from_ceiling': False, 'remarks': '', 'room_points': [{'x': 0, 'y': 11050}, {'x': 0, 'y': 31000}, {'x': 2377.1078391407345, 'y': 31037.781840341253}, {'x': 2440.0775730428268, 'y': 23418.444038188092}, {'x': 6910.928680091374, 'y': 23418.444038188092}, {'x': 6973.898413993466, 'y': 30911.842372537067}, {'x': 31000, 'y': 31000}, {'x': 31000, 'y': 0}, {'x': 6000, 'y': 0}, {'x': 6000, 'y': 11050}], 'label_position': {'x': 16432.663010359538, 'y': 15119.033109892343}, 'project': 614, 'storey': 271}
+INFO 2026-12-03 11:34:09,797 views 3880 28180 Found room to update: 948, current height: 20000.0
+INFO 2026-12-03 11:34:09,821 views 3880 28180 Updated room height to: 20000.0
+INFO 2026-12-03 11:34:09,823 views 3880 28180 Updating 5 walls with new height: 20000.0, room storey: 271
+INFO 2026-12-03 11:34:09,823 services 3880 28180 update_wall_heights_for_room called with wall_ids: [16874, 16879, 16881, 16882, 16883], new_height: 20000.0, room_storey_id: 271
+INFO 2026-12-03 11:34:09,823 services 3880 28180 Converted wall_ids to integers: [16874, 16879, 16881, 16882, 16883]
+INFO 2026-12-03 11:34:09,824 services 3880 28180 Found 5 walls to update
+INFO 2026-12-03 11:34:09,824 services 3880 28180 Processing wall 16874: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:09,831 services 3880 28180 Wall 16874 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:09,831 services 3880 28180   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:09,831 services 3880 28180 Wall 16874 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:09,837 services 3880 28180 Wall 16874: updated to height = 20000.0
+INFO 2026-12-03 11:34:09,837 services 3880 28180 Processing wall 16879: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:09,839 services 3880 28180 Wall 16879 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:09,839 services 3880 28180   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:09,839 services 3880 28180 Wall 16879 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:09,845 services 3880 28180 Wall 16879: updated to height = 20000.0
+INFO 2026-12-03 11:34:09,845 services 3880 28180 Processing wall 16881: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:09,845 services 3880 28180 Wall 16881 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:09,845 services 3880 28180   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:09,845 services 3880 28180 Wall 16881 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:09,852 services 3880 28180 Wall 16881: updated to height = 20000.0
+INFO 2026-12-03 11:34:09,852 services 3880 28180 Processing wall 16882: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:09,852 services 3880 28180 Wall 16882 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:09,852 services 3880 28180   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:09,852 services 3880 28180 Wall 16882 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:09,860 services 3880 28180 Wall 16882: updated to height = 20000.0
+INFO 2026-12-03 11:34:09,860 services 3880 28180 Processing wall 16883: current height = 20000.0, storey_id = 271
+INFO 2026-12-03 11:34:09,860 services 3880 28180 Wall 16883 (storey 271) is shared by 1 room(s) on the same storey
+INFO 2026-12-03 11:34:09,860 services 3880 28180   Room 948 (USABLE AREA, storey 271): height = 20000.0
+INFO 2026-12-03 11:34:09,860 services 3880 28180 Wall 16883 is shared by 1 room(s) on the same storey, using max height: 20000.0
+INFO 2026-12-03 11:34:09,867 services 3880 28180 Wall 16883: updated to height = 20000.0
+INFO 2026-12-03 11:34:09,867 services 3880 28180 Updated 5 walls total
+INFO 2026-12-03 11:34:09,867 views 3880 28180 Successfully updated 5 walls
+INFO 2026-12-03 11:34:09,872 views 3880 28180 Skipping boundary recalculation for room 948: client supplied room_points
+INFO 2026-12-03 11:34:09,880 services 3880 28180 Updated base_elevation_mm for 0 wall(s)
+INFO 2026-12-03 11:34:09,880 views 3880 28180 Updated base elevations for 5 walls after room base elevation change
+INFO 2026-12-03 11:52:58,087 autoreload 3880 32224 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\warehouse_arrange.py changed, reloading.
+INFO 2026-12-03 11:52:59,377 autoreload 32116 24720 Watching for file changes with StatReloader
+INFO 2026-12-03 11:53:02,470 autoreload 32116 24720 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-12-03 11:53:03,785 autoreload 29648 8712 Watching for file changes with StatReloader
+INFO 2026-12-03 11:53:07,937 autoreload 29648 8712 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\views.py changed, reloading.
+INFO 2026-12-03 11:53:09,374 autoreload 31120 14228 Watching for file changes with StatReloader
+INFO 2026-12-03 11:58:26,216 autoreload 31120 14228 C:\Users\brian\OneDrive\Desktop\United Panel\UPFYP\Code Clean Trying\Code Clean Try 1\Model-V6\core\models.py changed, reloading.
+INFO 2026-12-03 11:58:27,841 autoreload 30476 12244 Watching for file changes with StatReloader

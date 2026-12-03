@@ -489,6 +489,240 @@ def _raise_racks(states, room_height_mm, unplaced):
     return pending, grown
 
 
+def _point_in_polygon(x, y, points):
+    inside = False
+    previous = len(points) - 1
+    for index in range(len(points)):
+        current = points[index]
+        prior = points[previous]
+        yi = _number(current.get('y'))
+        yj = _number(prior.get('y'))
+        xi = _number(current.get('x'))
+        xj = _number(prior.get('x'))
+        if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-9) + xi):
+            inside = not inside
+        previous = index
+    return inside
+
+
+def _segment_distance(px, py, ax, ay, bx, by):
+    dx = bx - ax
+    dy = by - ay
+    length_sq = dx * dx + dy * dy
+    if length_sq <= 1e-9:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / length_sq))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def _edge_distance(x, y, points):
+    best = None
+    for index in range(len(points)):
+        start = points[index]
+        end = points[(index + 1) % len(points)]
+        distance = _segment_distance(
+            x, y,
+            _number(start.get('x')), _number(start.get('y')),
+            _number(end.get('x')), _number(end.get('y')),
+        )
+        if best is None or distance < best:
+            best = distance
+    return best if best is not None else 0
+
+
+def _centroid(points):
+    bounds = room_bounds(points)
+    if bounds is None:
+        return 0, 0
+    min_x, min_y, max_x, max_y = bounds
+    return (min_x + max_x) / 2, (min_y + max_y) / 2
+
+
+def doors_on_room(room_points, doors):
+    """Doors that sit on this room's outline."""
+    found = []
+    for door in doors or []:
+        x = _number(door.get('x'))
+        y = _number(door.get('y'))
+        width = max(700, _number(door.get('width'), 900))
+        if not room_points:
+            continue
+        near_edge = _edge_distance(x, y, room_points) <= max(1200, width)
+        inside = _point_in_polygon(x, y, room_points)
+        if near_edge or inside:
+            found.append({'x': x, 'y': y, 'width': width})
+    found.sort(key=lambda door: -door['width'])
+    return found
+
+
+def _pose_spans(rack, view_along_x, view_room):
+    """Long side runs away from the door, so each aisle opens toward the door."""
+    length = max(400, _number(rack.get('length_mm'), 1000))
+    depth = max(300, _number(rack.get('width_mm'), 600))
+    along_rotation = 0 if view_along_x else 90
+    across_rotation = 90 if view_along_x else 0
+    if length <= view_room + 1:
+        return length, depth, along_rotation
+    if depth <= view_room + 1:
+        return depth, length, across_rotation
+    return length, depth, along_rotation
+
+
+def _pack_region(racks, view_start, view_end, cross_start, cross_end, forward, view_along_x, aisle):
+    """One walkway between racks. The gap is not added on both sides."""
+    pending = list(racks)
+    placed = []
+    cursor_view = view_start
+    guard = 0
+    while pending and guard < 30:
+        guard += 1
+        still = []
+        cursor_cross = cross_start
+        row_span = 0
+        placed_any = False
+        for rack in pending:
+            room_left = abs(view_end - cursor_view)
+            span_view, span_cross, rotation = _pose_spans(rack, view_along_x, abs(view_end - view_start))
+            fits_view = room_left + 1 >= span_view
+            fits_cross = cursor_cross + span_cross <= cross_end + 1
+            if not fits_view or not fits_cross:
+                still.append(rack)
+                continue
+            center_cross = cursor_cross + span_cross / 2
+            center_view = cursor_view + forward * span_view / 2
+            moved = dict(rack)
+            if view_along_x:
+                moved['position_x'] = center_view
+                moved['position_y'] = center_cross
+            else:
+                moved['position_x'] = center_cross
+                moved['position_y'] = center_view
+            moved['rotation_deg'] = rotation
+            placed.append(moved)
+            cursor_cross += span_cross + aisle
+            row_span = max(row_span, span_view)
+            placed_any = True
+        if not placed_any:
+            break
+        pending = still
+        cursor_view = cursor_view + forward * (row_span + aisle)
+    return placed, pending
+
+
+def layout_racks(room_points, racks, doors, aisle_mm=1000):
+    """Line the racks up so the door can see down an open aisle.
+
+    One walkway stays between a rack and a wall, and one shared walkway between racks.
+    The band inside the widest door is left empty for items that will sit on the floor.
+    """
+    aisle = max(600, _number(aisle_mm, 1000))
+    notes = []
+    bounds = room_bounds(room_points)
+    if bounds is None or not racks:
+        return {'moved': [], 'kept': list(racks or []), 'floor_zone': None, 'sight_aisle': None, 'notes': notes}
+
+    min_x, min_y, max_x, max_y = bounds
+    inner_min_x = min_x + aisle
+    inner_min_y = min_y + aisle
+    inner_max_x = max_x - aisle
+    inner_max_y = max_y - aisle
+    if inner_max_x - inner_min_x < 400 or inner_max_y - inner_min_y < 400:
+        notes.append('This room is too small for the walkway, so the racks were left where they are.')
+        return {'moved': [], 'kept': list(racks), 'floor_zone': None, 'sight_aisle': None, 'notes': notes}
+
+    room_doors = doors_on_room(room_points, doors)
+    center_x, center_y = _centroid(room_points)
+    if room_doors:
+        door = room_doors[0]
+        dx = center_x - door['x']
+        dy = center_y - door['y']
+        notes.append(
+            f'The clear view is lined up with the widest door ({int(door["width"])} mm).'
+        )
+        if len(room_doors) > 1:
+            notes.append('Other doors still open onto the walkway around the walls.')
+    else:
+        door = {'x': (min_x + max_x) / 2, 'y': max_y, 'width': aisle}
+        dx = 0
+        dy = center_y - door['y']
+        notes.append('No door was found on this room, so the open side is the bottom of the plan.')
+
+    view_along_x = abs(dx) >= abs(dy)
+    forward = 1 if (dx if view_along_x else dy) >= 0 else -1
+    if view_along_x:
+        front = inner_min_x if forward > 0 else inner_max_x
+        far = inner_max_x if forward > 0 else inner_min_x
+        cross_min, cross_max = inner_min_y, inner_max_y
+        door_cross = door['y']
+    else:
+        front = inner_min_y if forward > 0 else inner_max_y
+        far = inner_max_y if forward > 0 else inner_min_y
+        cross_min, cross_max = inner_min_x, inner_max_x
+        door_cross = door['x']
+
+    view_depth = abs(far - front)
+    band = min(max(aisle * 2, 1800), view_depth * 0.4)
+    if view_depth - band < 800:
+        band = min(aisle, view_depth * 0.35)
+    rack_front = front + forward * band
+    sight_lo = max(cross_min, door_cross - aisle / 2)
+    sight_hi = min(cross_max, door_cross + aisle / 2)
+    if sight_hi - sight_lo < aisle * 0.8:
+        mid = (cross_min + cross_max) / 2
+        sight_lo = mid - aisle / 2
+        sight_hi = mid + aisle / 2
+
+    def zone(view_a, view_b, cross_a, cross_b):
+        if view_along_x:
+            return {
+                'min_x': min(view_a, view_b),
+                'max_x': max(view_a, view_b),
+                'min_y': min(cross_a, cross_b),
+                'max_y': max(cross_a, cross_b),
+            }
+        return {
+            'min_x': min(cross_a, cross_b),
+            'max_x': max(cross_a, cross_b),
+            'min_y': min(view_a, view_b),
+            'max_y': max(view_a, view_b),
+        }
+
+    floor_zone = zone(front, rack_front, cross_min, cross_max)
+    floor_zone['label'] = 'Floor items'
+    sight_aisle = zone(rack_front, far, sight_lo, sight_hi)
+    sight_aisle['label'] = 'Clear view'
+
+    left = (cross_min, sight_lo)
+    right = (sight_hi, cross_max)
+    ordered = sorted(racks, key=lambda rack: -_number(rack.get('length_mm')) * _number(rack.get('width_mm')))
+    moved = []
+    rest = ordered
+    for cross_a, cross_b in (left, right):
+        if cross_b - cross_a < 400 or not rest:
+            continue
+        packed, rest = _pack_region(
+            rest, rack_front, far, cross_a, cross_b, forward, view_along_x, aisle,
+        )
+        moved.extend(packed)
+
+    if rest:
+        names = ', '.join(rack.get('name') or 'Rack' for rack in rest[:6])
+        notes.append(f'These did not fit without blocking the view, so they stayed where they are: {names}.')
+    else:
+        notes.append('Every rack is beside an aisle that opens toward the door.')
+    notes.append(
+        'The space inside the door is empty for now. Items that sit on the floor can go there later, where the door can see them.'
+    )
+    notes.append(f'One {int(aisle)} mm walkway is shared between racks, and the same width is kept off the walls.')
+    return {
+        'moved': moved,
+        'kept': rest,
+        'floor_zone': floor_zone,
+        'sight_aisle': sight_aisle,
+        'notes': notes,
+    }
+
+
 def _drop_in_room(room_points, rack, index):
     """Put a rack in the room even when the lane will not fit, so it can be dragged."""
     bounds = room_bounds(room_points)

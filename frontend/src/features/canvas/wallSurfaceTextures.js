@@ -184,10 +184,66 @@ export function getWallSurfaceTextures(THREE, renderer) {
 }
 
 /** Smooth cast concrete for slab floors. No ribs, seams, or bump grid. */
+let cementAlbedo = null;
+
+function cementHash(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+/** Soft blotches. High-frequency specks read as a dot grid on a slab. */
+function cementValue(x, y) {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = x - x0;
+  const fy = y - y0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const n00 = cementHash(x0, y0);
+  const n10 = cementHash(x0 + 1, y0);
+  const n01 = cementHash(x0, y0 + 1);
+  const n11 = cementHash(x0 + 1, y0 + 1);
+  return n00 * (1 - sx) * (1 - sy) + n10 * sx * (1 - sy) + n01 * (1 - sx) * sy + n11 * sx * sy;
+}
+
+function getCementAlbedo(THREE, renderer) {
+  if (cementAlbedo) return cementAlbedo;
+  const size = THREE_CONFIG.CEMENT_SURFACE?.TEXTURE_SIZE || 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const n = cementValue(x / 86, y / 86) * 0.7
+        + cementValue(x / 34, y / 34) * 0.3;
+      const shade = 0.9 + (n - 0.5) * 0.16;
+      const o = (y * size + x) * 4;
+      data[o] = Math.max(0, Math.min(255, 198 * shade));
+      data[o + 1] = Math.max(0, Math.min(255, 194 * shade));
+      data[o + 2] = Math.max(0, Math.min(255, 186 * shade));
+      data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace || THREE.sRGBEncoding;
+  texture.anisotropy = renderer?.capabilities?.getMaxAnisotropy?.() || 8;
+  texture.userData.shared = true;
+  texture.needsUpdate = true;
+  cementAlbedo = texture;
+  return texture;
+}
+
 export function createCementSurfaceMaterial(THREE, renderer, extra = {}) {
   const material = new THREE.MeshStandardMaterial({
-    color: 0xc6c3bc,
-    roughness: 0.94,
+    color: 0xffffff,
+    map: getCementAlbedo(THREE, renderer),
+    roughness: 0.96,
     metalness: 0,
     envMapIntensity: 0.05,
   });
@@ -195,8 +251,9 @@ export function createCementSurfaceMaterial(THREE, renderer, extra = {}) {
   return material;
 }
 
-export function finishCementSurfaceMesh() {
-  // Kept so floor setup can call it. A height map here turned into a dot grid.
+export function finishCementSurfaceMesh(THREE, mesh) {
+  if (!THREE || !mesh?.geometry) return;
+  prepareWallSurfaceGeometry(THREE, mesh.geometry, THREE_CONFIG.CEMENT_SURFACE?.TILE_WORLD ?? 12);
 }
 
 export function prepareWallSurfaceGeometry(THREE, geometry, tileWorld) {

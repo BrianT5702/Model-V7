@@ -9,14 +9,14 @@ export function createDoorLook(THREE) {
   const M = (params) => new THREE.MeshStandardMaterial(params);
   return {
     white: M({ color: 0xf4f5f6, roughness: 0.42, metalness: 0.18 }),
-    leaf: M({ color: 0xb7bfc7, roughness: 0.55, metalness: 0.16 }),
+    leaf: M({ color: 0xf3f1ec, roughness: 0.38, metalness: 0.28, envMapIntensity: 0.42 }),
     alu: M({ color: 0xd5dce4, roughness: 0.22, metalness: 0.88 }),
     steel: M({ color: 0xb7bcc2, roughness: 0.26, metalness: 0.88 }),
     black: M({ color: 0x1b1e23, roughness: 0.42, metalness: 0.4 }),
     brass: M({ color: 0xc6a15b, roughness: 0.35, metalness: 0.82 }),
     gasket: M({ color: 0x2a2e32, roughness: 0.92, metalness: 0 }),
     foam: M({ color: 0xc7a06e, roughness: 0.95, metalness: 0 }),
-    beige: M({ color: 0xd8d0c4, roughness: 0.7, metalness: 0.05 }),
+    beige: M({ color: 0xf1eee8, roughness: 0.42, metalness: 0.22, envMapIntensity: 0.36 }),
     galv: M({ color: 0xb4bbc1, roughness: 0.38, metalness: 0.85 }),
     spring: M({ color: 0xd8dde2, roughness: 0.25, metalness: 0.95 }),
     glass: new THREE.MeshPhysicalMaterial({
@@ -275,11 +275,13 @@ function addSwingHardware(THREE, look, cover, { width, height, face, hingeOnRigh
   });
 }
 
-function addSlideEdgeHardware(THREE, look, leaf, { width, height, depth, face, handleOnRight, scale }) {
+function addSlideEdgeHardware(THREE, look, leaf, { width, height, depth, face, handleOnRight, scale, faceOnly = false }) {
   const edge = handleOnRight ? 1 : -1;
   const edgeX = edge * (width / 2);
   const faceZ = face * (depth / 2);
-  addBox(THREE, leaf, look.alu, mm(scale, 20), height, Math.max(depth, mm(scale, 40)), edgeX + edge * mm(scale, 8), 0, 0);
+  if (!faceOnly) {
+    addBox(THREE, leaf, look.alu, mm(scale, 20), height, Math.max(depth, mm(scale, 40)), edgeX + edge * mm(scale, 8), 0, 0);
+  }
   const yb = -height / 2 + Math.min(mm(scale, 1100), height * 0.55);
   const blockZ = faceZ - face * mm(scale, 8);
   addBox(THREE, leaf, look.black, mm(scale, 30), mm(scale, 100), mm(scale, 60), edgeX + edge * mm(scale, 16), yb, blockZ);
@@ -351,7 +353,15 @@ export function buildInsulatedLeaf(THREE, look, {
     addBox(THREE, leaf, look.alu, coverW + trim, trim, trimD, 0, -height / 2 + trim / 2, coverZ);
     addBox(THREE, leaf, look.alu, trim, coverH, trimD, -width / 2 + trim / 2, 0, coverZ);
     addBox(THREE, leaf, look.alu, trim, coverH, trimD, width / 2 - trim / 2, 0, coverZ);
+    const backT = Math.min(mm(scale, 16), depth * 0.22);
+    const backZ = -front * (depth / 2 - backT / 2);
+    addSlabWithOpenings(THREE, leaf, look.beige, coverW, coverH, backT, rects, backZ);
+    addBox(THREE, leaf, look.alu, coverW + trim, trim, trimD, 0, height / 2 - trim / 2, backZ);
+    addBox(THREE, leaf, look.alu, coverW + trim, trim, trimD, 0, -height / 2 + trim / 2, backZ);
+    addBox(THREE, leaf, look.alu, trim, coverH, trimD, -width / 2 + trim / 2, 0, backZ);
+    addBox(THREE, leaf, look.alu, trim, coverH, trimD, width / 2 - trim / 2, 0, backZ);
     addSlideEdgeHardware(THREE, look, leaf, { width, height, depth, face: front, handleOnRight, scale });
+    addSlideEdgeHardware(THREE, look, leaf, { width, height, depth, face: -front, handleOnRight, scale, faceOnly: true });
   } else {
     const cover = new THREE.Group();
     if (!rects.length) {
@@ -369,7 +379,11 @@ export function buildInsulatedLeaf(THREE, look, {
     leaf.add(cover);
     const backT = Math.min(mm(scale, 16), depth * 0.22);
     const backZ = -front * (depth / 2 - backT / 2);
-    addSlabWithOpenings(THREE, leaf, look.leaf, coverW, coverH, backT, rects, backZ);
+    const back = new THREE.Group();
+    back.position.z = backZ;
+    addSlabWithOpenings(THREE, back, look.leaf, coverW, coverH, backT, rects, 0);
+    addSwingHardware(THREE, look, back, { width: coverW, height: coverH, face: -front, hingeOnRight, scale, coverT: backT });
+    leaf.add(back);
   }
 
   if (rects.length) addGlazing(THREE, look, leaf, rects, scale, front * depth * 0.05);
@@ -382,31 +396,158 @@ export function buildInsulatedLeaf(THREE, look, {
 const DISTANCE_SKIN_NEAR_MM = 4500;
 const DISTANCE_SKIN_FAR_MM = 6500;
 
-/** Flat blue stand-in for a door. Shown only in the orbit view, and only from far away. */
-function addDoorDistanceSkin(THREE, parent, width, height, wallDepth) {
-  if (!(width > 0.08 && height > 0.08)) return;
-  const depth = Math.max((Number(wallDepth) || 0) * 0.72, 0.05);
-  const material = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.98, height * 0.98, depth),
-    material
+let locatorFillMaterial = null;
+let locatorFrameMaterial = null;
+
+function locatorMaterials(THREE) {
+  if (!locatorFillMaterial) {
+    locatorFillMaterial = new THREE.MeshBasicMaterial({
+      color: 0x3b82f6,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+    locatorFrameMaterial = new THREE.MeshBasicMaterial({
+      color: 0xf7f8fa,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+  }
+  return { fill: locatorFillMaterial, frame: locatorFrameMaterial };
+}
+
+/** Put a door back on its real materials if an older view had flattened it. */
+function restoreDoorMaterials(door) {
+  door.traverse((obj) => {
+    if (!obj.isMesh || obj.userData?.isDoorLocator) return;
+    if (obj.userData._nearMaterial && obj.material !== obj.userData._nearMaterial) {
+      obj.material = obj.userData._nearMaterial;
+    }
+  });
+}
+
+function setDoorBodyVisible(door, visible) {
+  door.traverse((obj) => {
+    if (!obj.isMesh || obj.userData?.isDoorLocator) return;
+    if (obj.userData._bodyWasVisible === undefined) {
+      obj.userData._bodyWasVisible = obj.visible;
+    }
+    obj.visible = visible ? obj.userData._bodyWasVisible !== false : false;
+  });
+}
+
+/** The object that actually swings, slides, or rolls. The plate is parented here. */
+function movingDoorHosts(door) {
+  const info = door.userData.doorInfo || {};
+  const hosts = [];
+  if (info.door_type === 'slide') {
+    door.traverse((obj) => {
+      if (obj.userData?.isSlidingLeaf) hosts.push(obj);
+    });
+  } else if (info.door_type === 'dock' || info.door_type === 'sectional') {
+    const sections = info.coverPanel?.userData?.sections;
+    if (sections?.length) hosts.push(...sections);
+    else if (info.coverPanel) hosts.push(info.coverPanel);
+  } else {
+    door.children.forEach((child) => {
+      const panel = child.children?.[0];
+      if (!panel || panel.isMesh) return;
+      if (panel.children?.some((entry) => entry.userData?.leafWidth)) hosts.push(panel);
+    });
+  }
+  return hosts.length ? hosts : [door];
+}
+
+function leafOnHost(host) {
+  let leaf = null;
+  host.traverse((obj) => {
+    if (obj.userData?.leafWidth) leaf = obj;
+  });
+  return leaf;
+}
+
+function makeLocatorPlate(THREE, width, height, depth) {
+  const { fill, frame } = locatorMaterials(THREE);
+  const group = new THREE.Group();
+  group.name = 'doorDistanceLocator';
+  group.userData.isDoorLocator = true;
+  group.visible = false;
+  group.renderOrder = 6;
+  const frameT = Math.min(width, height) * 0.075;
+  const addPlate = (material, sx, sy, sz) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+    mesh.userData.isDoorLocator = true;
+    mesh.raycast = () => {};
+    mesh.renderOrder = 6;
+    group.add(mesh);
+  };
+  addPlate(frame, width, height, depth);
+  addPlate(
+    fill,
+    Math.max(0.05, width - frameT * 2),
+    Math.max(0.05, height - frameT * 2),
+    depth * 1.08
   );
-  mesh.position.set(0, 0, (Number(wallDepth) || 0) / 2);
-  mesh.visible = false;
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
-  mesh.userData.isDoorDistanceSkin = true;
-  parent.add(mesh);
-  parent.userData.distanceSkin = mesh;
+  return group;
 }
 
 /**
- * Blue panel when the orbit camera is far from that door.
- * Hidden up close, and hidden for the whole tour.
+ * Far away, a framed blue plate rides on the leaf. It swings and slides
+ * with the door, so an open door does not stay covered.
+ */
+function ensureDoorLocators(door, THREE, scale) {
+  if (door.userData._locators) return door.userData._locators;
+  const plates = [];
+  movingDoorHosts(door).forEach((host) => {
+    const leaf = leafOnHost(host);
+    let width = leaf?.userData?.leafWidth;
+    let height = leaf?.userData?.leafHeight;
+    let depth = Math.max(leaf?.userData?.leafDepth || 0, 40 * scale);
+    let localCenter = null;
+    if (!(width > 0.05 && height > 0.05)) {
+      host.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(host.matrixWorld).invert();
+      const box = new THREE.Box3();
+      const part = new THREE.Box3();
+      host.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry || obj.userData?.isDoorLocator) return;
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        part.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld).applyMatrix4(inv);
+        box.union(part);
+      });
+      if (!box.isEmpty()) {
+        width = box.max.x - box.min.x;
+        height = box.max.y - box.min.y;
+        depth = Math.max(box.max.z - box.min.z, depth);
+        localCenter = box.getCenter(new THREE.Vector3());
+      }
+    }
+    if (!(width > 0.05 && height > 0.05)) {
+      const info = door.userData.doorInfo || {};
+      width = Math.max(0.25, (Number(info.width) || 900) * scale);
+      height = Math.max(0.25, (Number(info.height) || 2100) * scale);
+      depth = Math.max(depth, 40 * scale);
+    }
+    const plate = makeLocatorPlate(THREE, width, height, depth);
+    if (leaf && leaf.parent === host) plate.position.copy(leaf.position);
+    else if (localCenter) plate.position.copy(localCenter);
+    host.add(plate);
+    plates.push(plate);
+  });
+  door.userData._locators = plates;
+  return plates;
+}
+
+/**
+ * Far orbit: a framed blue plate shows where each door is.
+ * Near, or during the tour, the real door comes back.
  */
 export function updateDoorDistanceSkins(instance) {
   const doors = instance?.doorObjects;
-  if (!doors?.length) return;
+  if (!doors?.length || !instance.THREE) return;
   const touring = Boolean(
     instance.roomTourController?.isPlacing?.()
     || instance.roomTourController?.isWalking?.()
@@ -418,25 +559,28 @@ export function updateDoorDistanceSkins(instance) {
   const tmp = instance._doorDistancePoint || (instance._doorDistancePoint = new instance.THREE.Vector3());
   for (let i = 0; i < doors.length; i += 1) {
     const door = doors[i];
-    const skin = door.userData?.distanceSkin;
-    if (!skin) continue;
-    let showBlue = false;
-    if (!touring && cam) {
+    if (door.userData._distanceBlue === true) {
+      door.userData._distanceBlue = false;
+      restoreDoorMaterials(door);
+    }
+    let showMarker = false;
+    if (!touring && cam && typeof door.getWorldPosition === 'function') {
       door.getWorldPosition(tmp);
       const dx = tmp.x - cam.x;
       const dy = tmp.y - cam.y;
       const dz = tmp.z - cam.z;
       const distSq = dx * dx + dy * dy + dz * dz;
-      const wasBlue = door.userData._distanceBlue === true;
-      showBlue = wasBlue ? distSq > nearSq : distSq > farSq;
+      const wasMarker = door.userData._distanceMarker === true;
+      showMarker = wasMarker ? distSq > nearSq : distSq > farSq;
     }
-    if (door.userData._distanceBlue === showBlue) continue;
-    door.userData._distanceBlue = showBlue;
-    skin.visible = showBlue;
-    const children = door.children;
-    for (let c = 0; c < children.length; c += 1) {
-      if (children[c] !== skin) children[c].visible = !showBlue;
-    }
+    if (door.userData._distanceMarker === showMarker) continue;
+    door.userData._distanceMarker = showMarker;
+    if (showMarker) ensureDoorLocators(door, instance.THREE, scale);
+    (door.userData._locators || []).forEach((plate) => {
+      plate.visible = showMarker;
+    });
+    if (!showMarker) restoreDoorMaterials(door);
+    setDoorBodyVisible(door, !showMarker);
   }
 }
 
@@ -456,15 +600,31 @@ export function addColdRoomSurround(THREE, look, parent, {
 }) {
   if (!(openingW > 0.08 && openingH > 0.08)) return;
   const front = faceSign >= 0 ? 1 : -1;
-  const wallFace = front > 0 ? wallDepth : 0;
   const trim = Math.min(mm(scale, 90), openingW * 0.16, openingH * 0.1);
   const trimT = mm(scale, 18);
   const overlap = mm(scale, 10);
-  const trimZ = wallFace + front * (trimT / 2 + mm(scale, 2));
   const linerT = Math.min(mm(scale, style === 'dock' ? 14 : 24), openingW * 0.08);
   const linerD = Math.max(mm(scale, 28), wallDepth - mm(scale, 8));
   const linerZ = wallDepth / 2;
 
+  const linerH = Math.max(0.05, openingH - linerT * 2);
+  addBox(THREE, parent, look.white, linerT, linerH, linerD, -openingW / 2 + linerT / 2 + mm(scale, 2), 0, linerZ);
+  addBox(THREE, parent, look.white, linerT, linerH, linerD, openingW / 2 - linerT / 2 - mm(scale, 2), 0, linerZ);
+  addBox(THREE, parent, look.white, openingW - linerT * 2, linerT, linerD, 0, openingH / 2 - linerT / 2 - mm(scale, 2), linerZ);
+
+  addOpeningFace(THREE, look, parent, {
+    openingW, openingH, wallDepth, front, trim, trimT, overlap, scale, style, hingeOnRight, doubleSwing,
+  });
+  addOpeningFace(THREE, look, parent, {
+    openingW, openingH, wallDepth, front: -front, trim, trimT, overlap, scale, style, hingeOnRight, doubleSwing,
+  });
+}
+
+function addOpeningFace(THREE, look, parent, {
+  openingW, openingH, wallDepth, front, trim, trimT, overlap, scale, style, hingeOnRight, doubleSwing,
+}) {
+  const wallFace = front > 0 ? wallDepth : 0;
+  const trimZ = wallFace + front * (trimT / 2 + mm(scale, 2));
   const jambW = trim + overlap;
   const jambX = openingW / 2 + trim / 2 - overlap / 2;
   const jambH = openingH + trim;
@@ -481,11 +641,6 @@ export function addColdRoomSurround(THREE, look, parent, {
     openingH / 2 + trim / 2 - overlap / 2,
     trimZ
   );
-
-  const linerH = Math.max(0.05, openingH - linerT * 2);
-  addBox(THREE, parent, look.white, linerT, linerH, linerD, -openingW / 2 + linerT / 2 + mm(scale, 2), 0, linerZ);
-  addBox(THREE, parent, look.white, linerT, linerH, linerD, openingW / 2 - linerT / 2 - mm(scale, 2), 0, linerZ);
-  addBox(THREE, parent, look.white, openingW - linerT * 2, linerT, linerD, 0, openingH / 2 - linerT / 2 - mm(scale, 2), linerZ);
 
   const gW = mm(scale, 18);
   const gD = mm(scale, 16);
@@ -507,8 +662,6 @@ export function addColdRoomSurround(THREE, look, parent, {
     -openingH / 2 + mm(scale, 11),
     wallFace + front * mm(scale, 36)
   );
-
-  addDoorDistanceSkin(THREE, parent, openingW, openingH, wallDepth);
 
   if (style !== 'swing') return;
   const sides = doubleSwing ? [-1, 1] : [hingeOnRight ? 1 : -1];

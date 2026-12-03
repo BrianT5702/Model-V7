@@ -214,6 +214,8 @@ export default function RackPlanCanvas({
     racks,
     selectedRackId,
     highlight,
+    floorZone = null,
+    sightAisle = null,
     canEdit,
     onSelectRack,
     onMoveRack,
@@ -298,6 +300,31 @@ export default function RackPlanCanvas({
         context.lineWidth = 2;
         context.stroke();
 
+        const drawZone = (zone, fill, stroke) => {
+            if (!zone) return;
+            const a = toScreen(zone.min_x, zone.min_y);
+            const b = toScreen(zone.max_x, zone.max_y);
+            const left = Math.min(a.x, b.x);
+            const top = Math.min(a.y, b.y);
+            const widthPx = Math.abs(b.x - a.x);
+            const heightPx = Math.abs(b.y - a.y);
+            context.save();
+            context.fillStyle = fill;
+            context.fillRect(left, top, widthPx, heightPx);
+            context.strokeStyle = stroke;
+            context.setLineDash([6, 4]);
+            context.lineWidth = 1.5;
+            context.strokeRect(left, top, widthPx, heightPx);
+            context.setLineDash([]);
+            context.fillStyle = stroke;
+            context.font = '600 12px sans-serif';
+            context.textAlign = 'left';
+            context.fillText(zone.label || '', left + 6, top + 16);
+            context.restore();
+        };
+        drawZone(floorZone, 'rgba(16, 185, 129, 0.16)', '#047857');
+        drawZone(sightAisle, 'rgba(59, 130, 246, 0.12)', '#1d4ed8');
+
         context.fillStyle = '#334155';
         context.font = '600 14px sans-serif';
         context.textAlign = 'left';
@@ -321,11 +348,36 @@ export default function RackPlanCanvas({
                 else context.lineTo(screen.x, screen.y);
             });
             context.closePath();
-            context.fillStyle = rack.rack_type === 'asrs' ? 'rgba(27, 58, 75, 0.88)' : 'rgba(71, 85, 105, 0.88)';
+            context.fillStyle = rack.rack_type === 'cantilever'
+                ? 'rgba(234, 179, 8, 0.35)'
+                : (rack.rack_type === 'asrs' ? 'rgba(27, 58, 75, 0.88)' : 'rgba(71, 85, 105, 0.88)');
             context.fill();
             context.strokeStyle = guided ? '#f59e0b' : (selected ? '#7c3aed' : '#0f172a');
             context.lineWidth = guided || selected ? 3 : 1.5;
             context.stroke();
+            if (rack.rack_type === 'cantilever') {
+                const row = Number(rack.length_mm) || 1;
+                const arm = Number(rack.bay_width_mm) || (Number(rack.width_mm) || 0) / 4;
+                const uprights = Math.max(2, Math.round(Number(rack.bay_count) || 2));
+                const spineA = toScreen(fromLocal(rack, -row / 2, 0).x, fromLocal(rack, -row / 2, 0).y);
+                const spineB = toScreen(fromLocal(rack, row / 2, 0).x, fromLocal(rack, row / 2, 0).y);
+                context.strokeStyle = '#a16207';
+                context.lineWidth = 3;
+                context.beginPath();
+                context.moveTo(spineA.x, spineA.y);
+                context.lineTo(spineB.x, spineB.y);
+                context.stroke();
+                context.lineWidth = 2;
+                for (let index = 0; index < uprights; index += 1) {
+                    const localX = uprights === 1 ? 0 : -row / 2 + (index * row) / (uprights - 1);
+                    const armA = toScreen(fromLocal(rack, localX, -arm).x, fromLocal(rack, localX, -arm).y);
+                    const armB = toScreen(fromLocal(rack, localX, arm).x, fromLocal(rack, localX, arm).y);
+                    context.beginPath();
+                    context.moveTo(armA.x, armA.y);
+                    context.lineTo(armB.x, armB.y);
+                    context.stroke();
+                }
+            }
 
             const spans = baySpans(rack);
             context.strokeStyle = 'rgba(255,255,255,0.45)';

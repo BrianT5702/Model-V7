@@ -12,7 +12,7 @@ function errorText(error, fallback) {
     return fallback;
 }
 
-export default function StockPlanner({ projectId, room, racks = [], canEdit, setRacks }) {
+export default function StockPlanner({ projectId, room, racks = [], canEdit, setRacks, onLayout }) {
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState([]);
     const [draft, setDraft] = useState({ name: '', quantity: '', length: '' });
@@ -179,6 +179,33 @@ export default function StockPlanner({ projectId, room, racks = [], canEdit, set
     const flushQuantities = () => flushField(dirtyQty, 'quantity');
     const flushLengths = () => flushField(dirtyLength, 'length_mm');
 
+    const arrangeRoom = async () => {
+        if (!room || !canEdit) return;
+        const ok = window.confirm(
+            'Move the racks already in this room? An open aisle stays in line with the widest door, and the space inside that door is left empty for items on the floor.'
+        );
+        if (!ok) return;
+        setBusy(true);
+        setError('');
+        try {
+            const response = await api.post('/warehouse-racks/arrange/', {
+                project: Number(projectId),
+                room: room.id,
+                access,
+                aisle_mm: Number(aisle) || (access === 'forklift' ? 3000 : 1000),
+                layout_room: true,
+            });
+            if (Array.isArray(response.data.racks)) setRacks(response.data.racks);
+            if (onLayout) onLayout(response.data);
+            const note = (response.data.notes || []).join('\n');
+            if (note) setPlan({ placement_note: note });
+        } catch (err) {
+            setError(errorText(err, 'Could not line the racks up.'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const arrange = async (applyItems, createSuggested) => {
         if (!room) return;
         setBusy(true);
@@ -308,6 +335,16 @@ export default function StockPlanner({ projectId, room, racks = [], canEdit, set
                     <input className={`${fieldClass} mt-1`} value={aisle} onChange={(event) => setAisle(event.target.value)} />
                 </label>
                 <p className="text-[11px] text-gray-500">One gap of this width is kept between a rack and a wall, and between two racks. A new rack is added only when that gap still fits.</p>
+                {canEdit && (
+                    <button
+                        type="button"
+                        disabled={busy || !room}
+                        className="w-full rounded border border-gray-300 dark:border-gray-600 text-xs py-1.5 disabled:opacity-50"
+                        onClick={arrangeRoom}
+                    >
+                        Line the racks up with the door
+                    </button>
+                )}
             </div>
 
             {open && typeof document !== 'undefined' && createPortal(

@@ -14,6 +14,14 @@ export const CUSTOM_DEFAULTS = {
     levelCount: 4,
 };
 
+export const CANTILEVER_DEFAULTS = {
+    lengthMm: 3600,
+    armMm: 800,
+    stickOutMm: 700,
+    heightMm: 2500,
+    levelCount: 4,
+};
+
 function clampNumber(value, min, max, fallback) {
     const number = Number(value);
     if (!Number.isFinite(number)) return fallback;
@@ -61,6 +69,27 @@ export function customSize(input = {}) {
             ? Math.min(heightMm * 0.18, 180)
             : (heightMm - Math.min(heightMm * 0.18, 180)) / (levelCount - 1),
         bay_widths_mm: Array.from({ length: bayCount }, () => lengthMm / bayCount),
+    };
+}
+
+/** Arm rack. Long pieces rest on the arms and stick out past the steel on both sides. */
+export function cantileverSize(input = {}) {
+    const lengthMm = clampNumber(input.lengthMm, 800, 40000, CANTILEVER_DEFAULTS.lengthMm);
+    const armMm = clampNumber(input.armMm, 200, 3000, CANTILEVER_DEFAULTS.armMm);
+    const stickOutMm = clampNumber(input.stickOutMm, 0, 4000, CANTILEVER_DEFAULTS.stickOutMm);
+    const heightMm = clampNumber(input.heightMm, 600, 20000, CANTILEVER_DEFAULTS.heightMm);
+    const levelCount = clampInt(input.levelCount, 1, 12, CANTILEVER_DEFAULTS.levelCount);
+    const uprights = Math.max(2, Math.round(lengthMm / 1200));
+    return {
+        rack_type: 'cantilever',
+        length_mm: lengthMm,
+        width_mm: 2 * (armMm + stickOutMm),
+        height_mm: heightMm,
+        bay_count: uprights,
+        level_count: levelCount,
+        bay_width_mm: armMm,
+        level_pitch_mm: levelCount <= 1 ? 400 : (heightMm * 0.8) / (levelCount - 1),
+        bay_widths_mm: [],
     };
 }
 

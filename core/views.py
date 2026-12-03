@@ -19,7 +19,7 @@ from .permissions import CanAddProjectComment, PlanAnnotationPermission
 from .project_visibility import scope_queryset_for_salesman
 from .role_utils import ROLE_SALESMAN, user_can_edit
 from .services import WallService, RoomService, DoorService, CeilingService, FloorService, normalize_wall_coordinates
-from .warehouse_arrange import arrange_warehouse
+from .warehouse_arrange import arrange_warehouse, layout_racks
 from .warehouse_import import parse_stock_file, placement_note
 from .share_utils import scope_queryset_for_anonymous_share
 
@@ -1836,6 +1836,29 @@ class WarehouseRackViewSet(ShareScopedModelViewSet):
             }
             for rack in rack_rows
         ]
+        if request.data.get('layout_room'):
+            door_rows = Door.objects.filter(project_id=project_id)
+            door_dicts = [
+                {'x': door.position_x, 'y': door.position_y, 'width': door.width}
+                for door in door_rows
+            ]
+            layout = layout_racks(room.room_points or [], rack_dicts, door_dicts, aisle_mm)
+            by_id = {rack.id: rack for rack in rack_rows}
+            for moved in layout['moved']:
+                rack = by_id.get(moved.get('id'))
+                if rack is None:
+                    continue
+                rack.position_x = moved['position_x']
+                rack.position_y = moved['position_y']
+                rack.rotation_deg = moved['rotation_deg']
+                rack.save(update_fields=['position_x', 'position_y', 'rotation_deg', 'updated_at'])
+            all_racks = WarehouseRack.objects.filter(project_id=project_id).order_by('id')
+            return Response({
+                'notes': layout['notes'],
+                'floor_zone': layout['floor_zone'],
+                'sight_aisle': layout['sight_aisle'],
+                'racks': WarehouseRackSerializer(all_racks, many=True).data,
+            })
         room_height_mm = float(room.height or 3000)
         grow_levels = bool(request.data.get('grow_levels'))
         plan = arrange_warehouse(

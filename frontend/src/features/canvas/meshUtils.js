@@ -47,6 +47,15 @@ import {
   leafLocalWindows,
 } from './doorAppearance';
 
+/** Millimetres the door should rise. None, or a thickness of 0, is no floor. */
+function drawnFloorThicknessMm(room) {
+  if (!room) return null;
+  const type = String(room.floor_type || '').trim().toLowerCase();
+  if (type === 'none') return 0;
+  const thickness = Number(room.floor_thickness);
+  return Number.isFinite(thickness) ? thickness : null;
+}
+
 /** Remove horizontal edges near Y=0 so wall bases don't z-fight the floor while orbiting. */
 function stripNearBottomHorizontalEdges(THREE, edgesGeometry, yEps = 0.08) {
   const pos = edgesGeometry.attributes.position;
@@ -154,6 +163,77 @@ function getWallVerticalRangeMm(wall, project = null) {
  * only the vertical overlap with the joining wall. Used by both 45° cuts and butt-in
  * setbacks, since neither should shape the part of the wall the joining wall never reaches.
  */
+function rangesOverlapMm(a, b, project) {
+  const ra = getWallVerticalRangeMm(a, project);
+  const rb = getWallVerticalRangeMm(b, project);
+  return Math.min(ra.top, rb.top) > Math.max(ra.bottom, rb.bottom) + 0.5;
+}
+
+/** Gap-fill sits on the lower wall, so the two ranges meet at one height. */
+function rangesTouchMm(a, b, project) {
+  const ra = getWallVerticalRangeMm(a, project);
+  const rb = getWallVerticalRangeMm(b, project);
+  return Math.abs(ra.top - rb.bottom) <= 2 || Math.abs(rb.top - ra.bottom) <= 2;
+}
+
+function wallsShareAxis(a, b) {
+  const aH = Math.abs(a.start_y - a.end_y) < 1;
+  const aV = Math.abs(a.start_x - a.end_x) < 1;
+  const bH = Math.abs(b.start_y - b.end_y) < 1;
+  const bV = Math.abs(b.start_x - b.end_x) < 1;
+  if (aH && bH) return Math.abs(a.start_y - b.start_y) < 1;
+  if (aV && bV) return Math.abs(a.start_x - b.start_x) < 1;
+  return false;
+}
+
+function endpointsTouch(a, b, tol = 120) {
+  const pts = (w) => [
+    [Number(w.start_x), Number(w.start_y)],
+    [Number(w.end_x), Number(w.end_y)],
+  ];
+  return pts(a).some((p) => pts(b).some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol));
+}
+
+/**
+ * A drop-down strip is a gap-fill that sits above a lower wall. The 45° joint
+ * is stored on that lower wall, which the strip does not overlap, so the miter
+ * was skipped. Apply the same corner to the colinear wall that does overlap.
+ */
+function withColinearHeightStandIns(joints, walls, project) {
+  if (!joints?.length || !walls?.length) return joints || [];
+  const byId = new Map(walls.map((w) => [String(w.id), w]));
+  const seen = new Set(joints.map((j) => `45_cut|${j.wall_1}|${j.wall_2}`));
+  joints.forEach((j) => {
+    if (j.joining_method !== '45_cut') return;
+    seen.add(`45_cut|${j.wall_2}|${j.wall_1}`);
+  });
+  const extra = [];
+  joints.forEach((j) => {
+    if (j.joining_method !== '45_cut') return;
+    const a = byId.get(String(j.wall_1));
+    const b = byId.get(String(j.wall_2));
+    if (!a || !b || rangesOverlapMm(a, b, project)) return;
+    [[a, b], [b, a]].forEach(([keep, partner]) => {
+      walls.forEach((stand) => {
+        if (String(stand.id) === String(keep.id) || String(stand.id) === String(partner.id)) return;
+        if (!wallsShareAxis(stand, partner) || !endpointsTouch(stand, partner)) return;
+        if (!rangesOverlapMm(keep, stand, project)) return;
+        const key = `45_cut|${keep.id}|${stand.id}`;
+        const reverse = `45_cut|${stand.id}|${keep.id}`;
+        if (seen.has(key) || seen.has(reverse)) return;
+        seen.add(key);
+        extra.push({
+          ...j,
+          wall_1: keep.id,
+          wall_2: stand.id,
+          id: `${j.id || 'joint'}-h${stand.id}`,
+        });
+      });
+    });
+  });
+  return extra.length ? joints.concat(extra) : joints;
+}
+
 function getJointOverlapLocalYBand(thisWall, joiningWall, scale, project, thisBaseMm, thisHeightScaled) {
   const a = getWallVerticalRangeMm(thisWall, project);
   const b = getWallVerticalRangeMm(joiningWall, project);
@@ -489,6 +569,126 @@ function addWallLayerAluminiumLines(instance, wallMesh, spec) {
       });
     });
   }
+}
+
+/**
+ * Partial-height joint (a shorter wall, or a gap-fill wall, meeting a taller one).
+ * The step is part of the outline. Dragging vertices of a rectangle after the fact
+ * left a diagonal crease from the step down across the face.
+ * `faceX(atStart, y, inner)` is the local X of that tip.
+ */
+function buildSteppedJointGeometry(THREE, { shapeTop, thickness, cutouts, splitYs, faceX }) {
+  const ys = [0, shapeTop];
+  (splitYs || []).forEach((y) => {
+    if (y > 0.01 && y < shapeTop - 0.01) ys.push(y);
+  });
+  ys.sort((a, b) => a - b);
+  const unique = ys.filter((y, i) => i === 0 || y > ys[i - 1] + 1e-4);
+
+  const edgePoints = (atStart) => {
+    const pts = [];
+    const push = (x, y) => {
+      const prev = pts[pts.length - 1];
+      if (prev && Math.abs(prev.x - x) < 1e-4 && Math.abs(prev.y - y) < 1e-4) return;
+      pts.push({ x, y });
+    };
+    for (let i = 0; i < unique.length; i += 1) {
+      const y = unique[i];
+      if (i > 0) push(faceX(atStart, (unique[i - 1] + y) / 2, false), y);
+      if (i < unique.length - 1) push(faceX(atStart, (y + unique[i + 1]) / 2, false), y);
+    }
+    return pts;
+  };
+
+  const startPts = edgePoints(true);
+  const endPts = edgePoints(false);
+  if (startPts.length < 2 || endPts.length < 2) return null;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(startPts[0].x, startPts[0].y);
+  for (let i = 1; i < startPts.length; i += 1) shape.lineTo(startPts[i].x, startPts[i].y);
+  for (let i = endPts.length - 1; i >= 0; i -= 1) shape.lineTo(endPts[i].x, endPts[i].y);
+  shape.closePath();
+
+  const spanFor = (y0, y1) => {
+    let left = -1e9;
+    let right = 1e9;
+    const steps = 4;
+    for (let i = 0; i <= steps; i += 1) {
+      const y = y0 + ((y1 - y0) * i) / steps;
+      left = Math.max(left, faceX(true, y, false));
+      right = Math.min(right, faceX(false, y, false));
+    }
+    return { left: left + 0.01, right: right - 0.01 };
+  };
+
+  (cutouts || []).forEach((cutout) => {
+    let y0;
+    let y1;
+    if (cutout.doorInfo) {
+      if (!(cutout.height > 0.02)) return;
+      y0 = cutout.floorThickness || 0;
+      y1 = y0 + cutout.height;
+    } else if (cutout.windowInfo) {
+      y0 = cutout.bottomY;
+      y1 = cutout.topY;
+    } else {
+      return;
+    }
+    if (!(y1 > y0 + 0.02)) return;
+    const span = spanFor(y0, y1);
+    const x0 = Math.max(cutout.start, span.left);
+    const x1 = Math.min(cutout.end, span.right);
+    const hy0 = Math.max(y0, 0.01);
+    const hy1 = Math.min(y1, shapeTop - 0.01);
+    if (!(x1 > x0 + 0.02) || !(hy1 > hy0 + 0.02)) return;
+    const hole = new THREE.Path();
+    hole.moveTo(x0, hy0);
+    hole.lineTo(x1, hy0);
+    hole.lineTo(x1, hy1);
+    hole.lineTo(x0, hy1);
+    hole.lineTo(x0, hy0);
+    shape.holes.push(hole);
+  });
+
+  return new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+}
+
+function shiftSteppedInnerFace(geometry, thickness, faceX) {
+  const pos = geometry.attributes.position;
+  const arr = pos.array;
+  const tol = Math.max(0.04, thickness * 0.05);
+  for (let i = 0; i < pos.count; i += 1) {
+    const ix = i * 3;
+    const x = arr[ix];
+    const y = arr[ix + 1];
+    const z = arr[ix + 2];
+    if (z < thickness * 0.5) continue;
+    for (const atStart of [true, false]) {
+      const probes = [y, y - 0.003, y + 0.003];
+      let matched = null;
+      let best = tol;
+      for (const sample of probes) {
+        const outer = faceX(atStart, sample, false);
+        const dist = Math.abs(x - outer);
+        if (dist < best) {
+          best = dist;
+          matched = sample;
+        }
+      }
+      if (matched == null) continue;
+      arr[ix] = faceX(atStart, matched, true);
+      break;
+    }
+  }
+  pos.needsUpdate = true;
+  // Unshare vertices so the step and the miter keep a hard edge.
+  const flat = geometry.toNonIndexed();
+  geometry.dispose();
+  flat.computeVertexNormals();
+  flat.computeBoundingBox();
+  flat.computeBoundingSphere();
+  return flat;
 }
 
 export function createWallMesh(instance, wall) {
@@ -1164,8 +1364,9 @@ export function createWallMesh(instance, wall) {
   };
   // After extension, check for 45_cut joints at the extended endpoints
   // Use the intersection points that were already calculated during extension
-  if (instance.joints && instance.joints.length) {
-    instance.joints.forEach(j => {
+  const jointsFor45 = withColinearHeightStandIns(instance.joints, instance.walls, instance.project);
+  if (jointsFor45.length) {
+    jointsFor45.forEach(j => {
       if (j.joining_method === '45_cut' && (String(j.wall_1) === String(id) || String(j.wall_2) === String(id))) {
         // Find the other wall in this joint
         const otherWallId = String(j.wall_1) === String(id) ? j.wall_2 : j.wall_1;
@@ -1207,9 +1408,11 @@ export function createWallMesh(instance, wall) {
             thisWallBaseMm,
             wallHeight
           );
-          // No vertical overlap with joining wall — nothing to miter on this wall.
+          // A drop strip sits on the lower wall, so their ranges only touch.
+          // The joint is still real: miter this wall for its whole height.
           if (!cutYBand.valid) {
-            return;
+            if (!rangesTouchMm(wall, otherWall, instance.project)) return;
+            cutYBand = { min: 0, max: wallHeight, valid: true };
           }
           // Check if joint is at start endpoint (after extension)
           // Use the closer endpoint if within tolerance, or if significantly closer than the other
@@ -1444,32 +1647,22 @@ export function createWallMesh(instance, wall) {
     if (instance.project && instance.project.rooms) {
       // Get room for this door
       const room = instance.project.rooms.find(r => r.id === door.room);
-      if (room && room.floor_thickness !== undefined && room.floor_thickness !== null && !isNaN(room.floor_thickness)) {
-        floorThickness = Number(room.floor_thickness) * scale;
-      } else {
-        // Try to find rooms containing this wall
-        const roomsContainingWall = [];
-        instance.project.rooms.forEach(r => {
-          const roomWalls = Array.isArray(r.walls) ? r.walls : [];
-          const hasWall = roomWalls.some(w => {
-            const wallId = typeof w === 'object' ? w.id : w;
-            return String(wallId) === String(id);
-          });
-          if (hasWall) {
-            roomsContainingWall.push(r);
-          }
+      const roomsContainingWall = [];
+      instance.project.rooms.forEach(r => {
+        const roomWalls = Array.isArray(r.walls) ? r.walls : [];
+        const hasWall = roomWalls.some(w => {
+          const wallId = typeof w === 'object' ? w.id : w;
+          return String(wallId) === String(id);
         });
-        
-        if (roomsContainingWall.length > 0) {
-          const floorThicknesses = roomsContainingWall
-            .map(r => r.floor_thickness)
-            .filter(thickness => thickness !== undefined && thickness !== null && !isNaN(thickness))
-            .map(thickness => Number(thickness));
-          
-          if (floorThicknesses.length > 0) {
-            floorThickness = floorThicknesses[0] * scale;
-          }
-        }
+        if (hasWall) roomsContainingWall.push(r);
+      });
+      const floorThicknesses = roomsContainingWall
+        .map(drawnFloorThicknessMm)
+        .filter((thickness) => thickness !== null);
+      if (floorThicknesses.length > 0) {
+        floorThickness = Math.max(...floorThicknesses) * scale;
+      } else if (drawnFloorThicknessMm(room) !== null) {
+        floorThickness = drawnFloorThicknessMm(room) * scale;
       }
     }
     
@@ -1587,10 +1780,6 @@ export function createWallMesh(instance, wall) {
     depth: wallThickness,
     bevelEnabled: false
   };
-  const wallGeometry = new instance.THREE.ExtrudeGeometry(wallShape, extrudeSettings);
-  wallGeometry.computeVertexNormals();
-  const wallMaterial = createWallSurfaceMaterial(instance.THREE, instance.renderer);
-  let wallMesh = new instance.THREE.Mesh(wallGeometry, wallMaterial);
   // A butt-in that only covers part of the height needs the same vertex pass, to hand the
   // uncovered part of the tip its length back.
   const startOutOfBandShift = hasStart45
@@ -1599,8 +1788,99 @@ export function createWallMesh(instance, wall) {
   const endOutOfBandShift = hasEnd45
     ? (endMiterEdgeYs.length > 0 ? -endExtensionDist : 0)
     : endButtPushOut;
+  const needsSteppedJoint = startMiterEdgeYs.length > 0 || endMiterEdgeYs.length > 0;
+  const startFaceAt = (inner) => {
+    if (startMiterXs && Number.isFinite(startMiterXs.xOuter) && Number.isFinite(startMiterXs.xInner)) {
+      return inner ? startMiterXs.xInner : startMiterXs.xOuter;
+    }
+    const w = startCutOnInner ? (inner ? 1 : 0) : (inner ? 0 : 1);
+    return w * wallThickness;
+  };
+  const endFaceAt = (inner) => {
+    if (endMiterXs && Number.isFinite(endMiterXs.xOuter) && Number.isFinite(endMiterXs.xInner)) {
+      return inner ? endMiterXs.xInner : endMiterXs.xOuter;
+    }
+    const w = endCutOnInner ? (inner ? 1 : 0) : (inner ? 0 : 1);
+    return finalWallLength - w * wallThickness;
+  };
+  // Outside the joint the wall stops at the back of the miter. The extended
+  // tip would otherwise run through the joining wall.
+  const startInsetX = Math.max(startFaceAt(false), startFaceAt(true), startOutOfBandShift);
+  const endInsetX = Math.min(endFaceAt(false), endFaceAt(true), finalWallLength + endOutOfBandShift);
+  const faceX = (atStart, y, inner) => {
+    const bandMin = atStart
+      ? (hasStart45 ? startCutYMin : (startButtBand?.min ?? 0))
+      : (hasEnd45 ? endCutYMin : (endButtBand?.min ?? 0));
+    const bandMax = atStart
+      ? (hasStart45 ? startCutYMax : (startButtBand?.max ?? wallHeight))
+      : (hasEnd45 ? endCutYMax : (endButtBand?.max ?? wallHeight));
+    const active = atStart
+      ? (hasStart45 || startButtPushOut > 0)
+      : (hasEnd45 || endButtPushOut > 0);
+    const inBand = active && y >= bandMin - 1e-4 && y <= bandMax + 1e-4;
+    if (atStart) {
+      if (hasStart45) {
+        if (!inBand) return startInsetX;
+        if (startMiterXs && Number.isFinite(startMiterXs.xOuter) && Number.isFinite(startMiterXs.xInner)) {
+          return inner ? startMiterXs.xInner : startMiterXs.xOuter;
+        }
+        const w = startCutOnInner ? (inner ? 1 : 0) : (inner ? 0 : 1);
+        return w * wallThickness;
+      }
+      if (startButtPushOut > 0) return inBand ? 0 : -startButtPushOut;
+      return 0;
+    }
+    if (hasEnd45) {
+      if (!inBand) return endInsetX;
+      if (endMiterXs && Number.isFinite(endMiterXs.xOuter) && Number.isFinite(endMiterXs.xInner)) {
+        return inner ? endMiterXs.xInner : endMiterXs.xOuter;
+      }
+      const w = endCutOnInner ? (inner ? 1 : 0) : (inner ? 0 : 1);
+      return finalWallLength - w * wallThickness;
+    }
+    if (endButtPushOut > 0) return inBand ? finalWallLength : finalWallLength + endButtPushOut;
+    return finalWallLength;
+  };
+
+  let wallGeometry = null;
+  let usedSteppedJoint = false;
+  if (needsSteppedJoint) {
+    try {
+      const splitYs = [];
+      const pushSplit = (min, max) => {
+        if (min > 0.01 && min < shapeTop - 0.01) splitYs.push(min);
+        if (max > 0.01 && max < shapeTop - 0.01) splitYs.push(max);
+      };
+      if (startMiterEdgeYs.length > 0) {
+        pushSplit(hasStart45 ? startCutYMin : (startButtBand?.min ?? 0), hasStart45 ? startCutYMax : (startButtBand?.max ?? wallHeight));
+      }
+      if (endMiterEdgeYs.length > 0) {
+        pushSplit(hasEnd45 ? endCutYMin : (endButtBand?.min ?? 0), hasEnd45 ? endCutYMax : (endButtBand?.max ?? wallHeight));
+      }
+      wallGeometry = buildSteppedJointGeometry(instance.THREE, {
+        shapeTop,
+        thickness: wallThickness,
+        cutouts: allCutouts,
+        splitYs,
+        faceX,
+      });
+      if (wallGeometry) {
+        wallGeometry = shiftSteppedInnerFace(wallGeometry, wallThickness, faceX);
+        usedSteppedJoint = true;
+      }
+    } catch (error) {
+      console.warn(`[3D Wall Mesh] Stepped joint failed for wall ${id}, using the vertex miter.`, error);
+      wallGeometry = null;
+    }
+  }
+  if (!wallGeometry) {
+    wallGeometry = new instance.THREE.ExtrudeGeometry(wallShape, extrudeSettings);
+    wallGeometry.computeVertexNormals();
+  }
+  const wallMaterial = createWallSurfaceMaterial(instance.THREE, instance.renderer);
+  let wallMesh = new instance.THREE.Mesh(wallGeometry, wallMaterial);
   // Apply 45° cuts using boolean operations if needed
-  if (hasStart45 || hasEnd45 || startOutOfBandShift !== 0 || endOutOfBandShift !== 0) {
+  if (!usedSteppedJoint && (hasStart45 || hasEnd45 || startOutOfBandShift !== 0 || endOutOfBandShift !== 0)) {
     console.log(`[45° Cut Debug] Wall ${id} - Applying 45° cuts:`, {
       hasStart45,
       hasEnd45,
@@ -1965,12 +2245,14 @@ export function createWallMesh(instance, wall) {
       rebateDepth: cutL.rebateDepth,
       tongueWidth: cutL.tongueWidth,
       gap: cutL.gap,
-      hasStart45,
-      hasEnd45,
+      hasStart45: hasStart45 && startCutYMax >= shapeTop - 0.02,
+      hasEnd45: hasEnd45 && endCutYMax >= shapeTop - 0.02,
       startCutOnInner,
       endCutOnInner,
       startMiterXs,
       endMiterXs,
+      startSquareX: startMiterEdgeYs.length > 0 ? startInsetX : 0,
+      endSquareX: endMiterEdgeYs.length > 0 ? endInsetX : finalWallLength,
       rebateFacesPositiveZ: cutLRebateFacesPositiveZ(
         interiorNormal,
         { x: finalNormX, y: finalNormZ }
@@ -2208,10 +2490,15 @@ function addStainlessJointTrim(instance, wallMesh, spec) {
       );
     };
     const ceilingMm = ceilingThicknessMmForWall(wall, instance.project?.rooms);
-    const ceilingDrop = Math.min(wallHeight * 0.45, Math.max(0.02, ceilingMm * scale));
-    const soffit = hasCutL ? shapeTop : wallHeight - ceilingDrop;
+    const ceilingDrop = Math.min(wallHeight * 0.35, Math.max(0.02, ceilingMm * scale));
+    // A drop-down joint ends below this wall's top. The inner angle stops under
+    // that lower ceiling instead of running up through it.
+    const fullHeightJoint = y1 >= wallHeight - Math.max(ceilingDrop, wallHeight * 0.02);
+    const innerTop = fullHeightJoint
+      ? (hasCutL ? Math.min(y1, shapeTop) : y1 - ceilingDrop)
+      : y1 - ceilingDrop;
     place(ends.xOuter, 0, { x: 0, z: -1 }, y1);
-    place(ends.xInner, wallThickness, { x: 0, z: 1 }, Math.min(y1, soffit));
+    place(ends.xInner, wallThickness, { x: 0, z: 1 }, Math.min(y1, innerTop));
   };
 
   if (hasStart45) {
@@ -2247,6 +2534,8 @@ function addCutLJointDetails(instance, wallMesh, spec) {
     endCutOnInner,
     startMiterXs,
     endMiterXs,
+    startSquareX = 0,
+    endSquareX = wallLength,
     rebateFacesPositiveZ = true,
   } = spec;
   if (!(wallLength > 0.05) || !(rebateDepth > 0.01) || !(tongueWidth > 0.005)) return;
@@ -2266,7 +2555,7 @@ function addCutLJointDetails(instance, wallMesh, spec) {
     }
     const cutOnInner = atStart ? startCutOnInner : endCutOnInner;
     const hasCut = atStart ? hasStart45 : hasEnd45;
-    if (!hasCut) return atStart ? 0 : wallLength;
+    if (!hasCut) return atStart ? startSquareX : endSquareX;
     const w = cutOnInner ? t : (1 - t);
     return atStart ? w * wallThickness : wallLength - w * wallThickness;
   };
@@ -3847,24 +4136,20 @@ export function createDoorMesh(instance, door, wall) {
     // Get floor thickness from rooms containing this wall (use first available)
     if (roomsContainingWall.length > 0) {
       const floorThicknesses = roomsContainingWall
-        .map(r => r.floor_thickness)
-        .filter(thickness => thickness !== undefined && thickness !== null && !isNaN(thickness))
-        .map(thickness => Number(thickness));
+        .map(drawnFloorThicknessMm)
+        .filter((thickness) => thickness !== null);
       
       if (floorThicknesses.length > 0) {
-        // Use the first available floor thickness (could also use average or max if needed)
-        floorThickness = floorThicknesses[0] * scale;
-      } else if (room && room.floor_thickness !== undefined && room.floor_thickness !== null && !isNaN(room.floor_thickness)) {
-        // Fallback to door's room floor thickness
-        floorThickness = Number(room.floor_thickness) * scale;
+        // The thickest slab on this wall. A thinner value lets that slab pass through the leaf.
+        floorThickness = Math.max(...floorThicknesses) * scale;
+      } else if (drawnFloorThicknessMm(room) !== null) {
+        floorThickness = drawnFloorThicknessMm(room) * scale;
       }
-    } else if (room && room.floor_thickness !== undefined && room.floor_thickness !== null && !isNaN(room.floor_thickness)) {
-      // No rooms found containing this wall, fallback to door's room floor thickness
-      floorThickness = Number(room.floor_thickness) * scale;
+    } else if (drawnFloorThicknessMm(room) !== null) {
+      floorThickness = drawnFloorThicknessMm(room) * scale;
     }
-  } else if (room && room.floor_thickness !== undefined && room.floor_thickness !== null && !isNaN(room.floor_thickness)) {
-    // If wallData not found but room exists, use room's floor thickness
-    floorThickness = Number(room.floor_thickness) * scale;
+  } else if (drawnFloorThicknessMm(room) !== null) {
+    floorThickness = drawnFloorThicknessMm(room) * scale;
   }
   
   // CRITICAL: All doors should be positioned consistently at (doorBaseElevation + floorThickness) + doorHeight/2

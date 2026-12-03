@@ -260,6 +260,7 @@ export function updateSiteDressing(instance) {
   const prev = ground.material.map;
   if (prev && prev !== concreteMap) prev.dispose();
   ground.material.map = next;
+  ground.material.color.set(cfg.STUDIO_GROUND_COLOR);
   ground.material.needsUpdate = true;
   ground.scale.set(slabW, slabD, 1);
   ground.position.set(cx, cfg.STUDIO_GROUND_Y ?? 0, cz);

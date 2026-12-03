@@ -4,9 +4,11 @@ import RackPlanCanvas from './RackPlanCanvas';
 import StockPlanner from './StockPlanner';
 import {
     ASRS_DEFAULTS,
+    CANTILEVER_DEFAULTS,
     CUSTOM_DEFAULTS,
     asrsSize,
     bayWidthsMm,
+    cantileverSize,
     customSize,
     formatMm,
     newItemId,
@@ -93,10 +95,12 @@ export default function WarehouseManager({
     const [hoverRoomId, setHoverRoomId] = useState(null);
     const [roomQuery, setRoomQuery] = useState('');
     const [selectedRackId, setSelectedRackId] = useState(null);
+    const [layoutMark, setLayoutMark] = useState(null);
     const [addRackOpen, setAddRackOpen] = useState(false);
     const [rackType, setRackType] = useState('asrs');
     const [asrsForm, setAsrsForm] = useState(ASRS_DEFAULTS);
     const [customForm, setCustomForm] = useState(CUSTOM_DEFAULTS);
+    const [cantileverForm, setCantileverForm] = useState(CANTILEVER_DEFAULTS);
     const [query, setQuery] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -213,13 +217,16 @@ export default function WarehouseManager({
         setBusy(true);
         setError('');
         try {
-            const size = rackType === 'asrs' ? asrsSize(asrsForm) : customSize(customForm);
+            const size = rackType === 'asrs'
+                ? asrsSize(asrsForm)
+                : (rackType === 'cantilever' ? cantileverSize(cantileverForm) : customSize(customForm));
             const center = polygonCentroid(room.room_points);
             const sameRoom = racks.filter((rack) => String(rack.room) === String(room.id)).length;
+            const kind = rackType === 'asrs' ? 'ASRS' : (rackType === 'cantilever' ? 'Arm rack' : 'Rack');
             const response = await api.post('/warehouse-racks/', {
                 project: Number(projectId),
                 room: room.id,
-                name: `${rackType === 'asrs' ? 'ASRS' : 'Rack'} ${sameRoom + 1}`,
+                name: `${kind} ${sameRoom + 1}`,
                 ...size,
                 position_x: center.x,
                 position_y: center.y,
@@ -498,6 +505,18 @@ export default function WarehouseManager({
             });
             return;
         }
+        if (selected.rack_type === 'cantilever') {
+            const arm = Number(selected.bay_width_mm) || 800;
+            const stick = Math.max(0, Number(selected.width_mm) / 2 - arm);
+            updateSelected(cantileverSize({
+                lengthMm: selected.length_mm,
+                armMm: arm,
+                stickOutMm: stick,
+                heightMm: selected.height_mm,
+                levelCount: selected.level_count,
+            }));
+            return;
+        }
         const size = customSize({
             lengthMm: selected.length_mm,
             widthMm: selected.width_mm,
@@ -657,6 +676,7 @@ export default function WarehouseManager({
                         racks={roomRacks}
                         canEdit={canEdit}
                         setRacks={setRacks}
+                        onLayout={setLayoutMark}
                     />
                 )}
                 {!insideRoom && roomChoices.length > 0 && outlinedCount < roomChoices.length && (
@@ -726,6 +746,13 @@ export default function WarehouseManager({
                         >
                             Custom
                         </button>
+                        <button
+                            type="button"
+                            className={`flex-1 rounded px-2 py-1.5 text-sm ${rackType === 'cantilever' ? 'bg-slate-800 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
+                            onClick={() => setRackType('cantilever')}
+                        >
+                            Arm rack
+                        </button>
                     </div>
                     {rackType === 'asrs' ? (
                         <div className="grid grid-cols-2 gap-2">
@@ -738,6 +765,14 @@ export default function WarehouseManager({
                                 {formatMm(asrsSize(asrsForm).length_mm)} long · {formatMm(asrsSize(asrsForm).height_mm)} high
                             </div>
                         </div>
+                    ) : rackType === 'cantilever' ? (
+                        <div className="grid grid-cols-2 gap-2">
+                            <Field label="Row length (mm)" value={cantileverForm.lengthMm} onChange={(value) => setCantileverForm({ ...cantileverForm, lengthMm: value })} />
+                            <Field label="Arm each side (mm)" value={cantileverForm.armMm} onChange={(value) => setCantileverForm({ ...cantileverForm, armMm: value })} />
+                            <Field label="Pieces past the arm (mm)" value={cantileverForm.stickOutMm} onChange={(value) => setCantileverForm({ ...cantileverForm, stickOutMm: value })} />
+                            <Field label="Height (mm)" value={cantileverForm.heightMm} onChange={(value) => setCantileverForm({ ...cantileverForm, heightMm: value })} />
+                            <Field label="Arm levels" value={cantileverForm.levelCount} onChange={(value) => setCantileverForm({ ...cantileverForm, levelCount: value })} />
+                        </div>
                     ) : (
                         <div className="grid grid-cols-2 gap-2">
                             <Field label="Length (mm)" value={customForm.lengthMm} onChange={(value) => setCustomForm({ ...customForm, lengthMm: value })} />
@@ -746,6 +781,11 @@ export default function WarehouseManager({
                             <Field label="Bays" value={customForm.bayCount} onChange={(value) => setCustomForm({ ...customForm, bayCount: value })} />
                             <Field label="Levels" value={customForm.levelCount} onChange={(value) => setCustomForm({ ...customForm, levelCount: value })} />
                         </div>
+                    )}
+                    {rackType === 'cantilever' && (
+                        <p className="text-[11px] text-gray-500">
+                            Like the yellow arm rack. Long pieces lie on the arms and stick out both sides. The walkway starts beyond the pieces, not at the steel.
+                        </p>
                     )}
                     {rackType === 'custom' && (
                         <p className="text-[11px] text-gray-500">
@@ -778,7 +818,7 @@ export default function WarehouseManager({
                             >
                                 <div className="font-medium">{rack.name}</div>
                                 <div className="text-xs text-gray-500">
-                                    {rack.rack_type === 'asrs' ? 'ASRS' : 'Custom'} · {formatMm(rack.length_mm)} × {formatMm(rack.width_mm)} · {rack.items?.length || 0} lines · {qty} pcs
+                                    {rack.rack_type === 'asrs' ? 'ASRS' : (rack.rack_type === 'cantilever' ? 'Arm rack' : 'Custom')} · {formatMm(rack.length_mm)} × {formatMm(rack.width_mm)} · {rack.items?.length || 0} lines · {qty} pcs
                                 </div>
                             </button>
                         );
@@ -796,7 +836,7 @@ export default function WarehouseManager({
                             onBlur={() => updateSelected({ name: selected.name })}
                         />
                         <div className="text-xs text-gray-500">
-                            {selected.rack_type === 'asrs' ? 'ASRS' : 'Custom'} · {formatMm(selected.length_mm)} × {formatMm(selected.width_mm)} × {formatMm(selected.height_mm)}
+                            {selected.rack_type === 'asrs' ? 'ASRS' : (selected.rack_type === 'cantilever' ? 'Arm rack' : 'Custom')} · {formatMm(selected.length_mm)} × {formatMm(selected.width_mm)} × {formatMm(selected.height_mm)}
                         </div>
                         {tooTall && (
                             <p className="text-xs text-amber-700 dark:text-amber-300">
@@ -825,6 +865,28 @@ export default function WarehouseManager({
                                 <Field disabled={!canEdit} label="Depth (mm)" value={selected.width_mm} onChange={(value) => replaceRack({ ...selected, width_mm: value })} />
                                 <Field disabled={!canEdit} label="Level pitch (mm)" value={selected.level_pitch_mm} onChange={(value) => replaceRack({ ...selected, level_pitch_mm: value })} />
                             </div>
+                        ) : selected.rack_type === 'cantilever' ? (
+                            <div
+                                className="grid grid-cols-2 gap-2"
+                                onBlur={(event) => {
+                                    if (event.currentTarget.contains(event.relatedTarget)) return;
+                                    commitSize();
+                                }}
+                            >
+                                <Field disabled={!canEdit} label="Row length (mm)" value={selected.length_mm} onChange={(value) => replaceRack({ ...selected, length_mm: value })} />
+                                <Field disabled={!canEdit} label="Arm each side (mm)" value={selected.bay_width_mm} onChange={(value) => replaceRack({ ...selected, bay_width_mm: value })} />
+                                <Field
+                                    disabled={!canEdit}
+                                    label="Pieces past the arm (mm)"
+                                    value={Math.max(0, Math.round(Number(selected.width_mm) / 2 - Number(selected.bay_width_mm)))}
+                                    onChange={(value) => replaceRack({
+                                        ...selected,
+                                        width_mm: 2 * ((Number(selected.bay_width_mm) || 0) + (Number(value) || 0)),
+                                    })}
+                                />
+                                <Field disabled={!canEdit} label="Height (mm)" value={selected.height_mm} onChange={(value) => replaceRack({ ...selected, height_mm: value })} />
+                                <Field disabled={!canEdit} label="Arm levels" value={selected.level_count} onChange={(value) => replaceRack({ ...selected, level_count: value })} />
+                            </div>
                         ) : (
                             <div
                                 className="grid grid-cols-2 gap-2"
@@ -840,11 +902,17 @@ export default function WarehouseManager({
                                 <Field disabled={!canEdit} label="Levels" value={selected.level_count} onChange={(value) => replaceRack({ ...selected, level_count: value })} />
                             </div>
                         )}
-                        {selected.rack_type !== 'asrs' && (
+                        {selected.rack_type === 'cantilever' && (
+                            <p className="text-[11px] text-gray-500">
+                                The yellow arms are the steel. The pale area is how far the pieces stick out. The walkway is measured from that outer edge.
+                            </p>
+                        )}
+                        {selected.rack_type === 'custom' && (
                             <p className="text-[11px] text-gray-500">
                                 {selected.level_count} levels means {selected.level_count} shelves. Level 1 is just above the floor. Level {selected.level_count} is the top shelf.
                             </p>
                         )}
+                        {selected.rack_type !== 'cantilever' && (<>
                         <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Column widths</div>
                         <p className="text-[11px] text-gray-500">
                             Columns start the same width. Change one to make it narrower or wider. The rack length becomes the total of the columns.
@@ -876,6 +944,7 @@ export default function WarehouseManager({
                                 Make all columns equal
                             </button>
                         )}
+                        </>)}
                         <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Distance to room walls</div>
                         <div className="grid grid-cols-2 gap-2">
                             {['left', 'right', 'top', 'bottom'].map((edge) => (
@@ -1020,6 +1089,8 @@ export default function WarehouseManager({
                     racks={insideRoom ? roomRacks : mapRacks}
                     selectedRackId={selectedRackId}
                     highlight={highlight}
+                    floorZone={insideRoom ? layoutMark?.floor_zone : null}
+                    sightAisle={insideRoom ? layoutMark?.sight_aisle : null}
                     canEdit={canEdit}
                     onSelectRack={setSelectedRackId}
                     onMoveRack={moveRack}

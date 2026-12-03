@@ -1195,9 +1195,11 @@ class WarehouseRack(models.Model):
 
     RACK_ASRS = 'asrs'
     RACK_CUSTOM = 'custom'
+    RACK_CANTILEVER = 'cantilever'
     RACK_TYPES = [
         (RACK_ASRS, 'ASRS'),
         (RACK_CUSTOM, 'Custom'),
+        (RACK_CANTILEVER, 'Cantilever'),
     ]
 
     project = models.ForeignKey(Project, related_name='warehouse_racks', on_delete=models.CASCADE)

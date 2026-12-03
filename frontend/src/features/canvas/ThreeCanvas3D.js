@@ -1,8 +1,9 @@
 import THREE from './threeInstance';
 import gsap from 'gsap';
 import earcut from 'earcut';
+import polygonClipping from 'polygon-clipping';
 import { onMouseMoveHandler, onCanvasClickHandler, toggleDoorHandler } from './threeEventHandlers';
-import { addGrid, addStudioEnvironment, adjustModelScale, addLighting, addControls, calculateModelOffset, disposeSiteDressing, fitMainLightShadows, applyExteriorCameraFrame } from './sceneUtils';
+import { addGrid, addStudioEnvironment, adjustModelScale, addLighting, addControls, calculateModelOffset, disposeSiteDressing, fitMainLightShadows, applyExteriorCameraFrame, updateSiteDressing } from './sceneUtils';
 import {
   setupPresentationPostFx,
   resizePresentationPostFx,
@@ -65,6 +66,71 @@ function roomFloorKind(room) {
   if (type === 'panel') return 'panel';
   if (type === 'slab') return 'slab';
   return 'none';
+}
+
+function closeRing(points) {
+  if (!points.length) return points;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first[0] !== last[0] || first[1] !== last[1]) points.push([first[0], first[1]]);
+  return points;
+}
+
+function openRing(ring) {
+  if (ring.length > 1) {
+    const a = ring[0];
+    const b = ring[ring.length - 1];
+    if (a[0] === b[0] && a[1] === b[1]) return ring.slice(0, -1);
+  }
+  return ring;
+}
+
+/**
+ * Rectangle covering the doorway on both faces of the wall. The slab used to
+ * keep the strip in front of the leaf, which reads as a bar through the door.
+ */
+function doorCutPolygons(doors) {
+  const polys = [];
+  (doors || []).forEach((door) => {
+    const pos = door.calculatedPosition;
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return;
+    const angle = Number(pos.angle) || 0;
+    const ux = Math.cos(angle);
+    const uz = Math.sin(angle);
+    const nx = -uz;
+    const nz = ux;
+    const halfW = Math.max(0.3, (Number(pos.width) || 0.9) / 2 + 0.4);
+    const reach = Math.max(Number(pos.depth) || 0, 0.5) + 2.4;
+    const cx = pos.x;
+    const cz = pos.z;
+    const corner = (along, side) => [
+      cx + ux * along + nx * side,
+      cz + uz * along + nz * side,
+    ];
+    polys.push([[
+      corner(-halfW, -reach),
+      corner(halfW, -reach),
+      corner(halfW, reach),
+      corner(-halfW, reach),
+      corner(-halfW, -reach),
+    ]]);
+  });
+  return polys;
+}
+
+function floorPolygonsAfterDoors(roomVertices, doors) {
+  const ring = closeRing(roomVertices.map((vertex) => [vertex.x, vertex.z]));
+  if (ring.length < 4) return [];
+  const cuts = doorCutPolygons(doors);
+  if (!cuts.length) return [[ring]];
+  try {
+    const result = polygonClipping.difference([ring], ...cuts);
+    if (!result?.length) return [[ring]];
+    return result;
+  } catch (error) {
+    console.warn('Floor door cut failed', error);
+    return [[ring]];
+  }
 }
 
 function keepSurfaceBehindWalls(material) {
@@ -365,6 +431,7 @@ export default class ThreeCanvas3D {
     applyExteriorCameraFrame(this);
     this.focusWarehouseRack();
     fitMainLightShadows(this);
+    updateSiteDressing(this);
     setupPresentationPostFx(this);
     updatePresentationAoClip(this);
     this.freezeStaticScene();
@@ -867,6 +934,7 @@ getModelBounds() {
     this.buildModel();
     this.focusWarehouseRack();
     fitMainLightShadows(this);
+    updateSiteDressing(this);
     updatePresentationAoClip(this);
     this.freezeStaticScene();
   }
@@ -976,6 +1044,7 @@ getModelBounds() {
       // Update grid size to cover the entire model area
       this.updateGridSize();
       fitMainLightShadows(this);
+    updateSiteDressing(this);
       updatePresentationAoClip(this);
 
       if (this.roomTourController?.isPlacing?.() || this.roomTourController?.isWalking?.()) {
@@ -2320,6 +2389,10 @@ getModelBounds() {
         depthWrite: true,
         depthTest: true,
       });
+      const ceilingLook = THREE_CONFIG.MATERIALS.CEILING || {};
+      if (ceilingLook.color != null) material.color.set(ceilingLook.color);
+      if (ceilingLook.metalness != null) material.metalness = ceilingLook.metalness;
+      if (ceilingLook.envMapIntensity != null) material.envMapIntensity = ceilingLook.envMapIntensity;
       keepSurfaceBehindWalls(material);
       
       // Create mesh
@@ -5699,6 +5772,12 @@ getModelBounds() {
           debugLog(`⚠️ Room ${room.id} has insufficient points, skipping floor`);
           return;
         }
+        const floorType = String(room.floor_type || '').trim().toLowerCase();
+        const floorThicknessMm = Number(room.floor_thickness);
+        if (floorType === 'none' || floorThicknessMm === 0) {
+          debugLog(`Room ${room.id} floor is none, skipping floor`);
+          return;
+        }
 
         // Get floor thickness from room data or use default
         const roomFloorThickness = (room.floor_thickness || defaultFloorThickness) * this.scalingFactor;
@@ -5719,7 +5798,6 @@ getModelBounds() {
         
         // Floor shrinking removed - using original room_points directly
 
-        // Create floor geometry for this room
         const floorMesh = this.createRoomFloorMesh(roomVertices, room, roomFloorThickness);
         
         if (floorMesh) {
@@ -5805,14 +5883,28 @@ getModelBounds() {
         return null;
       }
 
+      const polygons = floorPolygonsAfterDoors(verts, this.doors);
       const flatVertices = [];
-      verts.forEach((vertex) => {
-        flatVertices.push(vertex.x);
-        flatVertices.push(vertex.z);
+      const triangles = [];
+      const sideRings = [];
+      polygons.forEach((poly) => {
+        const base = flatVertices.length / 2;
+        const holeIndices = [];
+        poly.forEach((ring, ringIndex) => {
+          const open = openRing(ring);
+          if (open.length < 3) return;
+          if (ringIndex > 0) holeIndices.push(flatVertices.length / 2 - base);
+          sideRings.push(open);
+          open.forEach(([x, z]) => {
+            flatVertices.push(x, z);
+          });
+        });
+        const slice = flatVertices.slice(base * 2);
+        const local = holeIndices.length ? earcut(slice, holeIndices, 2) : earcut(slice);
+        if (!local?.length) return;
+        local.forEach((index) => triangles.push(index + base));
       });
-
-      const triangles = earcut(flatVertices);
-      if (triangles.length === 0) {
+      if (!triangles.length) {
         return null;
       }
 
@@ -5864,18 +5956,20 @@ getModelBounds() {
       bottomGeometry.computeVertexNormals();
 
       const sidePositions = [];
-      for (let i = 0; i < verts.length; i++) {
-        const current = verts[i];
-        const next = verts[(i + 1) % verts.length];
-        sidePositions.push(
-          current.x, bottomY, current.z,
-          next.x, bottomY, next.z,
-          current.x, topY, current.z,
-          next.x, bottomY, next.z,
-          next.x, topY, next.z,
-          current.x, topY, current.z
-        );
-      }
+      sideRings.forEach((ring) => {
+        for (let i = 0; i < ring.length; i += 1) {
+          const current = ring[i];
+          const next = ring[(i + 1) % ring.length];
+          sidePositions.push(
+            current[0], bottomY, current[1],
+            next[0], bottomY, next[1],
+            current[0], topY, current[1],
+            next[0], bottomY, next[1],
+            next[0], topY, next[1],
+            current[0], topY, current[1]
+          );
+        }
+      });
       const sideGeometry = new this.THREE.BufferGeometry();
       sideGeometry.setAttribute('position', new this.THREE.BufferAttribute(new Float32Array(sidePositions), 3));
       sideGeometry.computeVertexNormals();
