@@ -1843,8 +1843,13 @@ getModelBounds() {
         }));
         roomVertices = this.shrinkRoomVerticesForCutL(roomVertices, room);
         
-        // Get ceiling thickness from room's ceiling plan or use default
-        const roomCeilingThickness = (room.ceiling_plan?.ceiling_thickness || defaultCeilingThickness) * this.scalingFactor;
+        // Thickness is defined on the room. A generated plan is only a fallback.
+        const definedThickness = Number(room.ceiling_thickness);
+        const plannedThickness = Number(room.ceiling_plan?.ceiling_thickness);
+        const roomCeilingThicknessMm = (Number.isFinite(definedThickness) && definedThickness > 0)
+          ? definedThickness
+          : ((Number.isFinite(plannedThickness) && plannedThickness > 0) ? plannedThickness : defaultCeilingThickness);
+        const roomCeilingThickness = roomCeilingThicknessMm * this.scalingFactor;
         
         // Create ceiling geometry for this room (returns mesh)
         const ceilingResult = this.createRoomCeilingMesh(roomVertices, roomCeilingHeight, room, roomCeilingThickness);

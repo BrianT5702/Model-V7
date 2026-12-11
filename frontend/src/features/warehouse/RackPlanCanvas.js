@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { alignRackDrag, baySpans, polygonCentroid, rackContainsPoint, rackCorners } from './rackSpecs';
+import { alignRackDrag, baySpans, formatMm, polygonCentroid, rackContainsPoint, rackCorners } from './rackSpecs';
 
 function boundsOf(points) {
     return points.reduce((box, point) => ({
@@ -11,6 +11,7 @@ function boundsOf(points) {
 }
 
 function drawRackName(context, rack, toScreen, scale) {
+    const places = rack.rack_type === 'cantilever' ? 9 : 0;
     const name = rack.name || 'Rack';
     const theta = ((Number(rack.rotation_deg) || 0) * Math.PI) / 180;
     const lengthPx = Math.max(12, (Number(rack.length_mm) || 1) * scale);
@@ -49,9 +50,17 @@ function drawRackName(context, rack, toScreen, scale) {
     context.lineJoin = 'round';
     context.lineWidth = Math.max(3, fontSize * 0.28);
     context.strokeStyle = 'rgba(15, 23, 42, 0.95)';
-    context.strokeText(name, 0, 0);
+    const nameY = places ? -fontSize * 0.45 : 0;
+    context.strokeText(name, 0, nameY);
     context.fillStyle = '#ffffff';
-    context.fillText(name, 0, 0);
+    context.fillText(name, 0, nameY);
+    if (places) {
+        const countSize = Math.max(8, fontSize - 2);
+        context.font = `600 ${countSize}px sans-serif`;
+        context.strokeText(`${places} places`, 0, fontSize * 0.7);
+        context.fillStyle = '#fef3c7';
+        context.fillText(`${places} places`, 0, fontSize * 0.7);
+    }
     context.restore();
 }
 
@@ -214,7 +223,6 @@ export default function RackPlanCanvas({
     racks,
     selectedRackId,
     highlight,
-    floorZone = null,
     sightAisle = null,
     canEdit,
     onSelectRack,
@@ -316,13 +324,15 @@ export default function RackPlanCanvas({
             context.lineWidth = 1.5;
             context.strokeRect(left, top, widthPx, heightPx);
             context.setLineDash([]);
+            context.beginPath();
+            context.rect(left, top, widthPx, heightPx);
+            context.clip();
             context.fillStyle = stroke;
             context.font = '600 12px sans-serif';
             context.textAlign = 'left';
             context.fillText(zone.label || '', left + 6, top + 16);
             context.restore();
         };
-        drawZone(floorZone, 'rgba(16, 185, 129, 0.16)', '#047857');
         drawZone(sightAisle, 'rgba(59, 130, 246, 0.12)', '#1d4ed8');
 
         context.fillStyle = '#334155';
@@ -416,6 +426,22 @@ export default function RackPlanCanvas({
             }
 
             drawRackName(context, rack, toScreen, scale);
+            if (selected) {
+                const screens = corners.map((point) => toScreen(point.x, point.y));
+                const midX = screens.reduce((sum, point) => sum + point.x, 0) / screens.length;
+                const bottom = Math.max(...screens.map((point) => point.y));
+                const sizeLabel = `${formatMm(rack.length_mm)} × ${formatMm(rack.width_mm)} × ${formatMm(rack.height_mm)}`;
+                context.save();
+                context.font = '600 11px sans-serif';
+                context.textAlign = 'center';
+                context.textBaseline = 'top';
+                context.lineWidth = 3;
+                context.strokeStyle = 'rgba(248, 250, 252, 0.95)';
+                context.strokeText(sizeLabel, midX, bottom + 4);
+                context.fillStyle = '#0f172a';
+                context.fillText(sizeLabel, midX, bottom + 4);
+                context.restore();
+            }
             if (guided) {
                 const guide = highlight.level
                     ? `L${highlight.level} · Bay ${highlight.bay || 1}`

@@ -20,7 +20,9 @@ import {
     drawVectorWallPlan,
     calculateGhostDataForStorey,
     fetchMergedWallIntersections,
-    buildWallPlanPreviewPdfBlob
+    buildWallPlanPreviewPdfBlob,
+    fetchPlanAnnotationsForPdf,
+    xMarksForStorey,
 } from './pdfVectorWallPlan';
 import { downloadProjectExcel } from './exportProjectExcel';
 import {
@@ -2340,6 +2342,7 @@ const InstallationTimeEstimator = ({
             if (wallsForVector && wallsForVector.length > 0) {
                 const intersections = await fetchMergedWallIntersections(api, projectId, wallsForVector);
                 wallIntersectionsForPlans = intersections;
+                const planAnnotationsForPdf = await fetchPlanAnnotationsForPdf(api, projectId);
 
                 const defaultStoreyId = storeys && storeys.length > 0
                     ? storeys.sort((a, b) => {
@@ -2414,7 +2417,9 @@ const InstallationTimeEstimator = ({
                                 wallsForVector,
                                 planPageOrientation,
                                 fitToPage,
-                                false
+                                false,
+                                null,
+                                xMarksForStorey(planAnnotationsForPdf, matchesActiveStorey)
                             );
                         }
                     }
@@ -2432,7 +2437,9 @@ const InstallationTimeEstimator = ({
                         wallsForVector,
                         planPageOrientation,
                         fitToPage,
-                        false
+                        false,
+                        null,
+                        (planAnnotationsForPdf || []).filter((mark) => mark?.kind === 'xmark')
                     );
                 }
             }

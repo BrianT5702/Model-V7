@@ -6,7 +6,9 @@ import {
     formatRoomHeightLabel,
     parseRoomHeightInput,
 } from '../room/roomHeightUtils';
-import { buildRoomLabelLines } from '../room/roomLabelUtils';
+import { buildRoomLabelLines, roomSpecMarkMetrics } from '../room/roomLabelUtils';
+import RoomSpecMark from '../room/RoomSpecMark';
+import { getPlanCanvasBackground } from './planCanvasTheme';
 
 const InteractiveRoomLabel = ({ 
     room, 
@@ -24,6 +26,7 @@ const InteractiveRoomLabel = ({
     /** Actual plan viewport size — must match Canvas2D canvasSize (not hardcoded 1000×600). */
     canvasWidth = 1000,
     canvasHeight = 650,
+    walls = [],
 }) => {
     const [isEditing, setIsEditing] = useState(false);
     const [editName, setEditName] = useState('');
@@ -47,12 +50,18 @@ const InteractiveRoomLabel = ({
      * viewed at fit always reports zoom ratio 1 no matter how large it is — on a big plan
      * that leaves tiny rooms wearing a full-size label.
      */
-    const roomScreenWidth = React.useMemo(() => {
+    const roomScreenSize = React.useMemo(() => {
         const points = Array.isArray(room.room_points) ? room.room_points : [];
         if (points.length < 3) return null;
         const xs = points.map((pt) => Number(pt.x) || 0);
-        return (Math.max(...xs) - Math.min(...xs)) * scaleFactor;
+        const ys = points.map((pt) => Number(pt.y) || 0);
+        return {
+            width: (Math.max(...xs) - Math.min(...xs)) * scaleFactor,
+            height: (Math.max(...ys) - Math.min(...ys)) * scaleFactor,
+        };
     }, [room.room_points, scaleFactor]);
+    const roomScreenWidth = roomScreenSize?.width ?? null;
+    const roomScreenHeight = roomScreenSize?.height ?? null;
 
     // Helper function to find the closest point on a line segment to a given point
     const closestPointOnSegment = (px, py, x1, y1, x2, y2) => {
@@ -93,15 +102,21 @@ const InteractiveRoomLabel = ({
         
         // Estimate label size (in model coordinates, not scaled)
         // Use base dimensions to estimate minimum required space
-        const baseLabelWidth = 140; // BASE_MAX_WIDTH
-        const baseLabelHeight = 50; // Approximate label height
-        const labelWidth = baseLabelWidth / scaleFactor; // Convert to model coordinates
-        const labelHeight = baseLabelHeight / scaleFactor; // Approximate label height in model coordinates
+        const baseLabelWidth = 140;
+        // Name and height, plus the callout only when the room is tall enough to hold it.
+        const textPx = displayLines.length * 8 * 1.25 + 8;
+        const markPx = roomSpecMarkMetrics(8).height;
+        const roomPxH = roomHeight * scaleFactor;
+        const roomPxW = roomWidth * scaleFactor;
+        const markFits = roomPxH >= textPx + markPx + 6 && roomPxW >= markPx + 8;
+        const baseLabelHeight = markFits ? textPx + markPx + 2 : textPx;
+        const labelWidth = baseLabelWidth / scaleFactor;
+        const labelHeight = baseLabelHeight / scaleFactor;
         
         // Check if room can contain the label with some margin
         const margin = 20 / scaleFactor; // 20px margin in model coordinates
         return roomWidth >= labelWidth + margin && roomHeight >= labelHeight + margin;
-    }, [room.room_points, scaleFactor]);
+    }, [room.room_points, scaleFactor, displayLines.length]);
 
     // Helper function to constrain a point to be inside the room polygon
     // But allow it outside if room is too small
@@ -391,14 +406,18 @@ const InteractiveRoomLabel = ({
     const BASE_BORDER_RADIUS = 3;
     const BASE_GAP = 3;
     
-    // Keep the label inside the room's own screen footprint. Without this a fit-to-view
-    // plan (zoom ratio 1) draws every label at full base size, so on a large project the
-    // boxes are wider than the rooms they belong to and cover the drawing.
-    // Cap by room width so long names (e.g. "BILIK SALIN LELAKI") cannot spill past walls.
-    const roomFitRatio =
-        !isEditing && roomScreenWidth != null
-            ? Math.min(1, Math.max(0.18, (roomScreenWidth * 0.92) / BASE_MAX_WIDTH))
-            : 1;
+    // Fit the name and height inside the room. Width alone leaves a wide, shallow room
+    // (an ante room) with full-size text that is taller than the room.
+    const longestChars = displayLines.reduce((max, line) => Math.max(max, String(line).length), 1);
+    const textWidthAtFull = longestChars * BASE_FONT_SIZE * 0.56 + BASE_PADDING_H * 2;
+    const textHeightAtFull = displayLines.length * BASE_FONT_SIZE * 1.25 + BASE_PADDING_V * 2;
+    const widthFit = !isEditing && roomScreenWidth != null
+        ? (roomScreenWidth * 0.86) / textWidthAtFull
+        : 1;
+    const heightFit = !isEditing && roomScreenHeight != null
+        ? (roomScreenHeight * 0.58) / textHeightAtFull
+        : 1;
+    const roomFitRatio = Math.min(1, Math.max(0.18, Math.min(widthFit, heightFit)));
     const labelScale = smoothZoomRatio * roomFitRatio;
 
     // Scale dimensions with smooth zoom ratio (less aggressive scaling)
@@ -410,13 +429,19 @@ const InteractiveRoomLabel = ({
     const scaledPaddingH = Math.max(BASE_PADDING_H * labelScale, 0.75);
     const scaledMinWidthRaw = Math.max(BASE_MIN_WIDTH * labelScale, isEditing ? 60 : 14);
     const scaledMaxWidth = !isEditing && roomScreenWidth != null
-        ? Math.max(Math.min(BASE_MAX_WIDTH * labelScale, roomScreenWidth * 0.92), 18)
+        ? Math.max(Math.min(BASE_MAX_WIDTH * labelScale, roomScreenWidth * 0.86), 8)
         : Math.max(BASE_MAX_WIDTH * labelScale, isEditing ? 90 : 32);
     const scaledMinWidth = Math.min(scaledMinWidthRaw, scaledMaxWidth);
     const scaledBorderWidth = Math.max(BASE_BORDER_WIDTH * labelScale, 0.5);
     const scaledBorderWidthSelected = Math.max(BASE_BORDER_WIDTH_SELECTED * labelScale, 1);
     const scaledBorderRadius = Math.max(BASE_BORDER_RADIUS * labelScale, 2);
     const scaledGap = Math.max(BASE_GAP * labelScale, 1);
+    const specMark = roomSpecMarkMetrics(scaledFontSize);
+    const textBlockPx = displayLines.length * scaledFontSize * 1.25 + scaledPaddingV * 2;
+    const showSpecMark = !isEditing
+        && specMark.width >= 9
+        && (roomScreenHeight == null || roomScreenHeight >= textBlockPx + specMark.height + 4)
+        && (roomScreenWidth == null || roomScreenWidth >= specMark.width + 4);
     
     // Hide only when fully off the real viewport. A hardcoded 1000×600 check used to
     // drop rightmost-room labels on wide canvases (label center still on-screen).
@@ -645,18 +670,29 @@ const InteractiveRoomLabel = ({
                             wordWrap: 'break-word',
                             overflowWrap: 'break-word',
                             whiteSpace: 'normal',
-                            overflow: 'hidden',
+                            overflow: 'visible',
                             boxShadow: 'none',
                             transition: 'opacity 0.2s ease',
                             opacity: isSelectionDisabled ? 0.6 : 1
                         }}
                     >
-                        {displayLines.map((line, index) => (
-                            <React.Fragment key={index}>
-                                {index > 0 && <br />}
-                                {line}
-                            </React.Fragment>
-                        ))}
+                        <div style={{ maxWidth: `${scaledMaxWidth}px`, overflow: 'hidden' }}>
+                            {displayLines.map((line, index) => (
+                                <React.Fragment key={index}>
+                                    {index > 0 && <br />}
+                                    {line}
+                                </React.Fragment>
+                            ))}
+                        </div>
+                        {showSpecMark && (
+                            <RoomSpecMark
+                                room={room}
+                                walls={walls}
+                                width={specMark.width}
+                                color={labelTextColor}
+                                fill={getPlanCanvasBackground()}
+                            />
+                        )}
                     </div>
                 )}
             </div>

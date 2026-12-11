@@ -11,44 +11,20 @@ import {
     cantileverSize,
     customSize,
     formatMm,
-    newItemId,
-    pastedMaterials,
     pastedNumber,
     polygonCentroid,
     positionForWallDistance,
     rackEdgeDistances,
-    stockByName,
     widthsForSize,
 } from './rackSpecs';
 
-function levelLabel(levels) {
-    const sorted = [...new Set(levels)].sort((a, b) => a - b);
-    if (sorted.length === 0) return '';
-    if (sorted.length === 1) return `L${sorted[0]}`;
-    const consecutive = sorted.every((value, index) => index === 0 || value === sorted[index - 1] + 1);
-    if (consecutive) return `L${sorted[0]}–L${sorted[sorted.length - 1]}`;
-    return sorted.map((value) => `L${value}`).join(', ');
-}
-
-function groupRackLines(items) {
-    const groups = [];
-    (items || []).forEach((item) => {
-        const bay = Number(item.bay) || 1;
-        const span = Number(item.bay_span) || 1;
-        const unit = item.unit || 'pcs';
-        const key = `${String(item.name || '').trim().toLowerCase()}|${unit}|${bay}|${span}`;
-        let group = groups.find((row) => row.key === key);
-        if (!group) {
-            group = { key, name: item.name, unit, bay, span, levels: [], quantity: 0, ids: [], show: item };
-            groups.push(group);
-        }
-        const level = Number(item.level) || 1;
-        group.levels.push(level);
-        group.quantity += Number(item.quantity) || 0;
-        if (item.id) group.ids.push(item.id);
-        if (level < (Number(group.show.level) || 1)) group.show = item;
-    });
-    return groups;
+function placeLine(rack) {
+    const count = rack.rack_type === 'cantilever'
+        ? 9
+        : Math.max(1, Number(rack.bay_count) || 1) * Math.max(1, Number(rack.level_count) || 1);
+    const name = String(rack.name || '').toLowerCase();
+    const origin = name.startsWith('china') ? 'China only. ' : name.startsWith('local') ? 'Local only. ' : '';
+    return `${count} places. ${origin}Bars up to ${formatMm(rack.length_mm)}. The Warehouse tab puts stock on these places.`;
 }
 
 function errorText(error, fallback) {
@@ -101,10 +77,8 @@ export default function WarehouseManager({
     const [asrsForm, setAsrsForm] = useState(ASRS_DEFAULTS);
     const [customForm, setCustomForm] = useState(CUSTOM_DEFAULTS);
     const [cantileverForm, setCantileverForm] = useState(CANTILEVER_DEFAULTS);
-    const [query, setQuery] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const [itemDraft, setItemDraft] = useState({ name: '', level: 1, bay: 1, quantity: 0, unit: 'pcs' });
     const [hasRackCopy, setHasRackCopy] = useState(false);
     const copiedRackRef = useRef(null);
     const pasteStepsRef = useRef(0);
@@ -162,7 +136,6 @@ export default function WarehouseManager({
     };
     const selected = racks.find((rack) => String(rack.id) === String(selectedRackId)) || null;
     selectedRef.current = selected;
-    const stock = useMemo(() => stockByName(racks), [racks]);
     const wallDistances = useMemo(() => {
         if (!selected || !room?.room_points || room.room_points.length < 3) return null;
         return rackEdgeDistances(selected, room.room_points);
@@ -197,10 +170,6 @@ export default function WarehouseManager({
             return copy;
         });
     }, [selected]);
-    const needle = query.trim().toLowerCase();
-    const matches = needle
-        ? stock.filter((row) => row.name.toLowerCase().includes(needle))
-        : [];
 
     const replaceRack = (saved) => {
         setRacks((current) => current.map((rack) => (rack.id === saved.id ? saved : rack)));
@@ -267,7 +236,7 @@ export default function WarehouseManager({
 
     const removeSelected = async () => {
         if (!selected || !canEdit) return;
-        if (!window.confirm(`Remove ${selected.name}? The materials listed on it will be removed too.`)) return;
+        if (!window.confirm(`Remove ${selected.name}?`)) return;
         setError('');
         try {
             await api.delete(`/warehouse-racks/${selected.id}/`);
@@ -281,46 +250,12 @@ export default function WarehouseManager({
         }
     };
 
-    const focusItem = (rack, item) => {
-        if (rack.room) enterRoom(rack.room);
-        setSelectedRackId(rack.id);
-        setHighlight({
-            rackId: rack.id,
-            level: item.level,
-            bay: item.bay,
-            label: `${item.name} · L${item.level} bay ${item.bay} · ${item.quantity} ${item.unit || 'pcs'}`,
-        });
-    };
-
-    const addItem = async () => {
-        if (!selected || !itemDraft.name.trim()) return;
-        const next = [
-            ...(selected.items || []),
-            {
-                id: newItemId(),
-                name: itemDraft.name.trim(),
-                level: Math.max(1, Number(itemDraft.level) || 1),
-                bay: Math.max(1, Number(itemDraft.bay) || 1),
-                quantity: Number(itemDraft.quantity) || 0,
-                unit: itemDraft.unit || 'pcs',
-            },
-        ];
-        await updateSelected({ items: next });
-        setItemDraft({ name: '', level: 1, bay: 1, quantity: 0, unit: 'pcs' });
-    };
-
-    const removeItems = async (itemIds) => {
-        if (!selected) return;
-        const drop = new Set(itemIds);
-        await updateSelected({ items: (selected.items || []).filter((item) => !drop.has(item.id)) });
-    };
-
     const copySelectedRack = () => {
         const source = selectedRef.current;
         if (!source) return;
         copiedRackRef.current = {
             ...source,
-            items: (source.items || []).map((item) => ({ ...item })),
+            items: [],
         };
         pasteStepsRef.current = 0;
         setHasRackCopy(true);
@@ -359,7 +294,7 @@ export default function WarehouseManager({
                 position_x: (Number(source.position_x) || 0) + Math.cos(theta) * distance,
                 position_y: (Number(source.position_y) || 0) - Math.sin(theta) * distance,
                 rotation_deg: source.rotation_deg || 0,
-                items: (source.items || []).map((item) => ({ ...item, id: newItemId() })),
+                items: [],
             });
             setRacks((current) => [...current, response.data]);
             setSelectedRackId(response.data.id);
@@ -369,25 +304,6 @@ export default function WarehouseManager({
         } finally {
             setBusy(false);
         }
-    };
-
-    const pasteMaterials = async (text) => {
-        if (!selected || !canEdit) return;
-        const rows = pastedMaterials(text);
-        if (rows.length === 0) return;
-        const next = [
-            ...(selected.items || []),
-            ...rows.map((row) => ({
-                id: newItemId(),
-                name: row.name,
-                level: row.level || Math.max(1, Number(itemDraft.level) || 1),
-                bay: row.bay || Math.max(1, Number(itemDraft.bay) || 1),
-                quantity: row.quantity,
-                unit: row.unit || itemDraft.unit || 'pcs',
-            })),
-        ];
-        await updateSelected({ items: next });
-        setItemDraft((current) => ({ ...current, name: '' }));
     };
 
     useEffect(() => {
@@ -673,7 +589,6 @@ export default function WarehouseManager({
                     <StockPlanner
                         projectId={projectId}
                         room={room}
-                        racks={roomRacks}
                         canEdit={canEdit}
                         setRacks={setRacks}
                         onLayout={setLayoutMark}
@@ -683,41 +598,6 @@ export default function WarehouseManager({
                     <p className="text-[11px] text-gray-500 -mt-2">
                         {outlinedCount} of {roomChoices.length} rooms have a wall outline, so only those can show a floor here. Draw the others on the Wall tab first.
                     </p>
-                )}
-
-                {(insideRoom || stock.length > 0) && (
-                <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        Find material
-                        <input
-                            className={`${fieldClass} mt-1`}
-                            value={query}
-                            placeholder="Search an item to open its rack"
-                            onChange={(event) => setQuery(event.target.value)}
-                        />
-                    </label>
-                    {needle && matches.length === 0 && (
-                        <p className="text-xs text-gray-500 mt-2">Nothing with that name is on a rack yet.</p>
-                    )}
-                    {matches.map((row) => (
-                        <div key={row.name} className="mt-2 rounded border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-gray-800 p-2">
-                            <div className="text-sm font-semibold">{row.name}</div>
-                            <div className="text-xs text-gray-600 dark:text-gray-300">
-                                {row.quantity} {row.unit} across {row.places.length} place{row.places.length === 1 ? '' : 's'}
-                            </div>
-                            {row.places.map(({ rack, item }) => (
-                                <button
-                                    key={`${rack.id}-${item.id}`}
-                                    type="button"
-                                    className="mt-1 block w-full text-left text-xs rounded px-2 py-1 hover:bg-amber-100 dark:hover:bg-gray-700"
-                                    onClick={() => focusItem(rack, item)}
-                                >
-                                    {rack.name} · level {item.level}, bay {item.bay} · {item.quantity} {item.unit || 'pcs'}
-                                </button>
-                            ))}
-                        </div>
-                    ))}
-                </div>
                 )}
 
                 {insideRoom && (<>
@@ -843,14 +723,7 @@ export default function WarehouseManager({
                                 This rack is taller than the room ({formatMm(roomHeight)}).
                             </p>
                         )}
-                        <button
-                            type="button"
-                            className="text-xs text-violet-700 dark:text-violet-300"
-                            onClick={() => setRackDetails((open) => !open)}
-                        >
-                            {rackDetails ? 'Hide size and columns' : 'Edit size and columns'}
-                        </button>
-                        {rackDetails && (<>
+                        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Size</div>
                         {selected.rack_type === 'asrs' ? (
                             <div
                                 className="grid grid-cols-2 gap-2"
@@ -902,6 +775,7 @@ export default function WarehouseManager({
                                 <Field disabled={!canEdit} label="Levels" value={selected.level_count} onChange={(value) => replaceRack({ ...selected, level_count: value })} />
                             </div>
                         )}
+                        <p className="text-[11px] text-gray-500">{placeLine(selected)}</p>
                         {selected.rack_type === 'cantilever' && (
                             <p className="text-[11px] text-gray-500">
                                 The yellow arms are the steel. The pale area is how far the pieces stick out. The walkway is measured from that outer edge.
@@ -912,6 +786,14 @@ export default function WarehouseManager({
                                 {selected.level_count} levels means {selected.level_count} shelves. Level 1 is just above the floor. Level {selected.level_count} is the top shelf.
                             </p>
                         )}
+                        <button
+                            type="button"
+                            className="text-xs text-violet-700 dark:text-violet-300"
+                            onClick={() => setRackDetails((open) => !open)}
+                        >
+                            {rackDetails ? 'Hide columns and walls' : 'Columns and wall distances'}
+                        </button>
+                        {rackDetails && (<>
                         {selected.rack_type !== 'cantilever' && (<>
                         <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Column widths</div>
                         <p className="text-[11px] text-gray-500">
@@ -985,7 +867,7 @@ export default function WarehouseManager({
                                 })}
                             />
                         </div>
-                        <p className="text-[11px] text-gray-500">Leave these empty for no extra cap. If a rack is full, arrange moves the rest to another rack.</p>
+                        <p className="text-[11px] text-gray-500">Leave these empty for no extra cap. The Warehouse tab decides what sits on the rack.</p>
                         </>)}
                         <div className="flex gap-2">
                             <button
@@ -1022,51 +904,6 @@ export default function WarehouseManager({
                             </button>
                         </div>
                         <p className="text-[11px] text-gray-500">Delete asks before a rack is removed. Arrow keys nudge it. R turns it.</p>
-
-                        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 pt-1">Materials on this rack</div>
-                        {(selected.items || []).length === 0 && <p className="text-xs text-gray-500">No materials recorded.</p>}
-                        {groupRackLines(selected.items).map((group) => {
-                            const columns = group.span > 1
-                                ? `columns ${group.bay}–${group.bay + group.span - 1}`
-                                : `column ${group.bay}`;
-                            return (
-                                <div key={group.key} className="flex items-center gap-2 text-xs">
-                                    <span className="flex-1 select-text cursor-text">
-                                        {group.name} · {levelLabel(group.levels)} {columns} · {group.quantity} {group.unit}
-                                    </span>
-                                    <button type="button" className="text-violet-700 dark:text-violet-300" onClick={() => focusItem(selected, group.show)}>Show</button>
-                                    {canEdit && (
-                                        <button type="button" className="text-red-600" onClick={() => removeItems(group.ids)}>Remove</button>
-                                    )}
-                                </div>
-                            );
-                        })}
-                        {canEdit && (
-                            <div className="grid grid-cols-2 gap-2 pt-1">
-                                <input
-                                    className={`${fieldClass} col-span-2 select-text`}
-                                    placeholder="Name, or paste Excel rows"
-                                    value={itemDraft.name}
-                                    onChange={(event) => setItemDraft({ ...itemDraft, name: event.target.value })}
-                                    onPaste={(event) => {
-                                        const text = event.clipboardData.getData('text');
-                                        if (!text.includes('\n') && !text.includes('\t')) return;
-                                        event.preventDefault();
-                                        pasteMaterials(text);
-                                    }}
-                                />
-                                <Field label="Level" value={itemDraft.level} onChange={(value) => setItemDraft({ ...itemDraft, level: value })} />
-                                <Field label="Bay" value={itemDraft.bay} onChange={(value) => setItemDraft({ ...itemDraft, bay: value })} />
-                                <Field label="Quantity" value={itemDraft.quantity} onChange={(value) => setItemDraft({ ...itemDraft, quantity: value })} />
-                                <label className="text-[11px] text-gray-500">
-                                    Unit
-                                    <input className={`${fieldClass} mt-1`} value={itemDraft.unit} onChange={(event) => setItemDraft({ ...itemDraft, unit: event.target.value })} />
-                                </label>
-                                <button type="button" className="col-span-2 rounded bg-violet-600 text-white text-sm py-1.5" onClick={addItem}>
-                                    Add to this rack
-                                </button>
-                            </div>
-                        )}
                         {canEdit && (
                             <button type="button" className="text-xs text-red-600" onClick={removeSelected}>Delete rack</button>
                         )}
@@ -1089,7 +926,6 @@ export default function WarehouseManager({
                     racks={insideRoom ? roomRacks : mapRacks}
                     selectedRackId={selectedRackId}
                     highlight={highlight}
-                    floorZone={insideRoom ? layoutMark?.floor_zone : null}
                     sightAisle={insideRoom ? layoutMark?.sight_aisle : null}
                     canEdit={canEdit}
                     onSelectRack={setSelectedRackId}

@@ -120,8 +120,10 @@ function makeCanvasTexture(THREE, canvas, { colorSpace, anisotropy }) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
+  // Nearest mip keeps the rib grooves. Trilinear filtering averages them
+  // into a gray wash when the tour camera looks along a wall or ceiling.
   texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.minFilter = THREE.LinearMipmapNearestFilter;
   texture.generateMipmaps = true;
   texture.anisotropy = anisotropy;
   texture.userData.shared = true;
@@ -231,6 +233,9 @@ function getCementAlbedo(THREE, renderer) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapNearestFilter;
+  texture.generateMipmaps = true;
   texture.colorSpace = THREE.SRGBColorSpace || THREE.sRGBEncoding;
   texture.anisotropy = renderer?.capabilities?.getMaxAnisotropy?.() || 8;
   texture.userData.shared = true;

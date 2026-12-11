@@ -1193,6 +1193,26 @@ class RoomService:
         return updated_count
 
     @staticmethod
+    def _parse_ceiling_thickness(value, fallback=150):
+        try:
+            thickness = float(value)
+        except (TypeError, ValueError):
+            thickness = float(fallback)
+        if thickness <= 0:
+            thickness = float(fallback)
+        return thickness
+
+    @staticmethod
+    def _parse_face_thickness(value, fallback=0.5):
+        try:
+            thickness = float(value)
+        except (TypeError, ValueError):
+            thickness = float(fallback)
+        if thickness <= 0:
+            thickness = float(fallback)
+        return thickness
+
+    @staticmethod
     def create_room_with_height(room_data):
         """Create a room with automatic height calculation and wall height updates."""
         from .models import Room, Wall
@@ -1268,6 +1288,11 @@ class RoomService:
             height_max=room_data.get('height_max'),
             base_elevation_mm=base_elevation if base_elevation is not None else 0.0,
             allow_variable_wall_heights=room_data.get('allow_variable_wall_heights', False),
+            ceiling_thickness=RoomService._parse_ceiling_thickness(room_data.get('ceiling_thickness')),
+            inner_face_material=room_data.get('inner_face_material') or 'PPGI',
+            inner_face_thickness=RoomService._parse_face_thickness(room_data.get('inner_face_thickness')),
+            outer_face_material=room_data.get('outer_face_material') or 'PPGI',
+            outer_face_thickness=RoomService._parse_face_thickness(room_data.get('outer_face_thickness')),
             remarks=room_data.get('remarks', ''),
             room_points=normalized_points
         )
@@ -3007,8 +3032,20 @@ class CeilingService:
 
     @staticmethod
     def _resolve_ceiling_panel_settings(room=None, room_config=None):
-        """Resolve inner/outer face settings used for leftover identity matching."""
+        """Resolve inner/outer face settings used for leftover identity matching.
+
+        The room definition is the source of truth. A generate request or an
+        older panel is only used when the room has no face settings.
+        """
         from .models import CeilingPanel
+
+        if room is not None and getattr(room, 'inner_face_material', None) and getattr(room, 'outer_face_material', None):
+            return _normalize_ceiling_panel_settings({
+                'inner_face_material': room.inner_face_material,
+                'inner_face_thickness': room.inner_face_thickness,
+                'outer_face_material': room.outer_face_material,
+                'outer_face_thickness': room.outer_face_thickness,
+            })
 
         inner_mat = None
         inner_thk = None
@@ -3615,7 +3652,23 @@ class CeilingService:
 
             room_heights.append(current_height)
 
-        ceiling_thickness = float(generation_settings.get('ceiling_thickness', 150))
+        room_thicknesses = []
+        for room in rooms:
+            try:
+                thickness = float(getattr(room, 'ceiling_thickness', 0) or 0)
+            except (TypeError, ValueError):
+                thickness = 0
+            if thickness > 0:
+                room_thicknesses.append(thickness)
+        unique_thicknesses = {round(value, 3) for value in room_thicknesses}
+        if len(unique_thicknesses) > 1:
+            raise ValueError(
+                'Selected rooms must use the same ceiling thickness. Set it on each room before merging.'
+            )
+        if len(unique_thicknesses) == 1:
+            ceiling_thickness = room_thicknesses[0]
+        else:
+            ceiling_thickness = float(generation_settings.get('ceiling_thickness', 150))
         orientation_strategy = generation_settings.get('orientation_strategy', 'auto')
         panel_width = float(generation_settings.get('panel_width', CeilingService.DEFAULT_PANEL_WIDTH))
         panel_length = generation_settings.get('panel_length', CeilingService.DEFAULT_PANEL_LENGTH)
@@ -3856,7 +3909,14 @@ class CeilingService:
 
         bounding_box = CeilingService._calculate_polygon_bounds(polygon)
 
-        ceiling_thickness = float(generation_settings.get('ceiling_thickness', zone.ceiling_thickness or 150))
+        if generation_settings.get('prefer_room_ceiling_thickness'):
+            shared_thickness = CeilingService._shared_zone_room_ceiling_thickness(zone)
+            if shared_thickness:
+                ceiling_thickness = shared_thickness
+            else:
+                ceiling_thickness = float(zone.ceiling_thickness or generation_settings.get('ceiling_thickness') or 150)
+        else:
+            ceiling_thickness = float(generation_settings.get('ceiling_thickness', zone.ceiling_thickness or 150))
         orientation_strategy = generation_settings.get('orientation_strategy', zone.orientation_strategy or 'auto')
         panel_width = float(generation_settings.get('panel_width', zone.panel_width or CeilingService.DEFAULT_PANEL_WIDTH))
         panel_length = generation_settings.get('panel_length', zone.panel_length or CeilingService.DEFAULT_PANEL_LENGTH)
@@ -4291,6 +4351,7 @@ class CeilingService:
                     'center': CeilingService._calculate_room_center(room.room_points),
                     'bounding_box': CeilingService._calculate_room_bounding_box(room.room_points),
                     'panel_settings': CeilingService._resolve_ceiling_panel_settings(room=room),
+                    'ceiling_thickness': CeilingService._room_ceiling_thickness(room),
                 }
                 
                 height_groups[room_height]['rooms'].append(room_info)
@@ -4683,19 +4744,67 @@ class CeilingService:
             }
 
     @staticmethod
+    def _room_ceiling_thickness(room, fallback=150):
+        """Thickness defined on the room, in mm. Falls back only when the room has none."""
+        raw = getattr(room, 'ceiling_thickness', None)
+        try:
+            thickness = float(raw)
+        except (TypeError, ValueError):
+            thickness = 0.0
+        if thickness > 0:
+            return thickness
+        try:
+            fallback_value = float(fallback)
+        except (TypeError, ValueError):
+            fallback_value = 150.0
+        return fallback_value if fallback_value > 0 else 150.0
+
+    @staticmethod
+    def _room_info_ceiling_thickness(room_info, fallback=150):
+        raw = (room_info or {}).get('ceiling_thickness', fallback)
+        try:
+            thickness = float(raw)
+        except (TypeError, ValueError):
+            thickness = 0.0
+        if thickness > 0:
+            return thickness
+        try:
+            fallback_value = float(fallback)
+        except (TypeError, ValueError):
+            fallback_value = 150.0
+        return fallback_value if fallback_value > 0 else 150.0
+
+    @staticmethod
+    def _shared_zone_room_ceiling_thickness(zone):
+        """Thickness when every room in a merged zone was defined with the same value."""
+        values = []
+        for room in zone.rooms.all():
+            try:
+                thickness = float(getattr(room, 'ceiling_thickness', 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if thickness > 0:
+                values.append(thickness)
+        if not values:
+            return None
+        if len({round(value, 3) for value in values}) == 1:
+            return values[0]
+        return None
+
+    @staticmethod
     def _analysis_group_thickness(group_data):
         rooms = group_data.get('rooms') or []
         if not rooms:
-            return 20.0
-        return rooms[0].get('ceiling_thickness', 20.0)
+            return 150.0
+        return CeilingService._room_info_ceiling_thickness(rooms[0], 150)
 
     @staticmethod
     def _build_orientation_layout_cache(height_analysis, panel_width, panel_length):
         """Panel geometry and leftover steps for each room, once per orientation."""
         cache = {}
         for group_data in height_analysis.get('height_groups', {}).values():
-            ceiling_thickness = CeilingService._analysis_group_thickness(group_data)
             for room_info in group_data.get('rooms') or []:
+                ceiling_thickness = CeilingService._room_info_ceiling_thickness(room_info)
                 for orientation in ('vertical', 'horizontal'):
                     steps = []
                     panels = CeilingService._generate_panels_with_orientation(
@@ -4766,12 +4875,12 @@ class CeilingService:
         
         # Create leftover tracker for this strategy evaluation
         strategy_tracker = LeftoverTracker(context=f'ANALYSIS-{orientation[0].upper()}')
-        ceiling_thickness = CeilingService._analysis_group_thickness(group_data)
         
         for room_info in group_data['rooms']:
             # Calculate room area
             room_area = room_info['area']
             total_room_area += room_area
+            ceiling_thickness = CeilingService._room_info_ceiling_thickness(room_info)
             
             # Generate panels with fixed orientation and leftover tracking
             panels = CeilingService._panels_for_analysis(
@@ -4841,9 +4950,10 @@ class CeilingService:
             orientation = orientation_combo[i]
             room_area = room_info['area']
             total_room_area += room_area
+            room_thickness = CeilingService._room_info_ceiling_thickness(room_info, ceiling_thickness)
             
             panels = CeilingService._panels_for_analysis(
-                room_info, orientation, panel_width, panel_length, ceiling_thickness,
+                room_info, orientation, panel_width, panel_length, room_thickness,
                 layout_cache, combo_tracker,
             )
             
@@ -4949,14 +5059,15 @@ class CeilingService:
             for room_info in rooms:
                 room_area = room_info['area']
                 total_room_area += room_area
+                room_thickness = CeilingService._room_info_ceiling_thickness(room_info, ceiling_thickness)
                 
                 # Compare geometry only, then bank leftovers for the orientation we keep.
                 vertical_panels = CeilingService._panels_for_analysis(
-                    room_info, 'vertical', panel_width, panel_length, ceiling_thickness,
+                    room_info, 'vertical', panel_width, panel_length, room_thickness,
                     layout_cache, None,
                 )
                 horizontal_panels = CeilingService._panels_for_analysis(
-                    room_info, 'horizontal', panel_width, panel_length, ceiling_thickness,
+                    room_info, 'horizontal', panel_width, panel_length, room_thickness,
                     layout_cache, None,
                 )
                 
@@ -4979,7 +5090,7 @@ class CeilingService:
                 else:
                     CeilingService._generate_panels_with_orientation(
                         room_info, best_orientation, panel_width, panel_length,
-                        strategy_tracker, ceiling_thickness,
+                        strategy_tracker, room_thickness,
                     )
                 
                 total_waste_area += best_waste
@@ -6869,17 +6980,22 @@ class CeilingService:
         return panel_length
 
     @staticmethod
-    def _ceiling_settings_for_untargeted_room(existing_plan, defaults):
+    def _ceiling_settings_for_untargeted_room(existing_plan, defaults, room=None):
         """Settings for a room that is not the one being edited.
 
-        A room that already has a ceiling plan keeps that plan. The request defaults
-        are only used when the room has never been generated.
+        A room that already has a ceiling plan keeps that plan. Thickness always
+        comes from the room definition when the room has one.
         """
+        room_thickness = (
+            CeilingService._room_ceiling_thickness(room, defaults.get('ceiling_thickness', 150))
+            if room is not None
+            else defaults.get('ceiling_thickness', 150)
+        )
         if existing_plan is None:
             panel_length = defaults.get('panel_length', 'auto')
             custom_panel_length = defaults.get('custom_panel_length')
             return {
-                'ceiling_thickness': defaults.get('ceiling_thickness', 150),
+                'ceiling_thickness': room_thickness,
                 'panel_width': defaults.get('panel_width', CeilingService.DEFAULT_PANEL_WIDTH),
                 'panel_length': panel_length,
                 'custom_panel_length': custom_panel_length,
@@ -6900,11 +7016,7 @@ class CeilingService:
             support_config = dict(support_config)
 
         return {
-            'ceiling_thickness': (
-                existing_plan.ceiling_thickness
-                if existing_plan.ceiling_thickness is not None
-                else defaults.get('ceiling_thickness', 150)
-            ),
+            'ceiling_thickness': room_thickness,
             'panel_width': (
                 existing_plan.panel_width
                 if existing_plan.panel_width is not None
@@ -7009,11 +7121,12 @@ class CeilingService:
                     else:
                         room_orientation = custom_orientation
                     
-                    # Use room-specific parameters for this room
+                    # Use room-specific parameters for this room.
+                    # Thickness is the value saved on the room, not the ceiling-tab setting.
                     room_panel_width = custom_panel_width
                     room_panel_length = custom_panel_length
                     room_custom_panel_length = custom_custom_panel_length
-                    room_ceiling_thickness = custom_ceiling_thickness
+                    room_ceiling_thickness = CeilingService._room_ceiling_thickness(room, custom_ceiling_thickness)
                     room_panel_settings = CeilingService._resolve_ceiling_panel_settings(
                         room=room, room_config=room_specific_config
                     )
@@ -7032,6 +7145,7 @@ class CeilingService:
                             'custom_panel_length': None,
                             'orientation_strategy': global_orientation_strategy,
                         },
+                        room=room,
                     )
                     room_orientation = saved['orientation_strategy']
                     room_panel_width = saved['panel_width']
@@ -7310,7 +7424,7 @@ class CeilingService:
                     })
             elif zones:
                 generation_settings = {
-                    'ceiling_thickness': ceiling_thickness,
+                    'prefer_room_ceiling_thickness': True,
                     'orientation_strategy': orientation_strategy,
                     'panel_width': panel_width,
                     'panel_length': panel_length,
@@ -7421,8 +7535,10 @@ class CeilingService:
                 
                 # Get room object to apply Cut L adjustments
                 from .models import Room
+                room_ceiling_thickness = ceiling_thickness
                 try:
                     room = Room.objects.get(id=room_info['id'])
+                    room_ceiling_thickness = CeilingService._room_ceiling_thickness(room, ceiling_thickness)
                     
                     # Apply Cut L bounding box adjustments if room has Cut L joints
                     adjusted_bounding_box = CeilingService.adjust_bounding_box_for_cut_l(
@@ -7438,7 +7554,7 @@ class CeilingService:
                     room_bounding_box = adjusted_bounding_box
                     room_points = adjusted_room_points
                     
-                    cut_l_reduction = CeilingService.calculate_ceiling_area_reduction_for_room(room, ceiling_thickness)
+                    cut_l_reduction = CeilingService.calculate_ceiling_area_reduction_for_room(room, room_ceiling_thickness)
                     if cut_l_reduction > 0:
                         logger.debug(f"  Room {room_info['id']}: Applied Cut L adjustments (reduction: {cut_l_reduction:.2f}mm²)")
                 except Room.DoesNotExist:
@@ -7446,7 +7562,7 @@ class CeilingService:
                 
                 # Generate panels for this specific room using its own bounding box with leftover tracking
                 room_panels = CeilingService._generate_advanced_panels(
-                    room_bounding_box, room_points, 'horizontal', panel_width, panel_length, leftover_tracker, ceiling_thickness
+                    room_bounding_box, room_points, 'horizontal', panel_width, panel_length, leftover_tracker, room_ceiling_thickness
                 )
                 # Add room identifier to panels
                 for panel in room_panels:
@@ -7486,6 +7602,8 @@ class CeilingService:
                 try:
                     room = Room.objects.get(id=room_id)
                 except Room.DoesNotExist: continue
+
+                room_ceiling_thickness = CeilingService._room_ceiling_thickness(room, ceiling_thickness)
                 
                 bounding_box = room_info['bounding_box']
                 room_points = room_info['points']
@@ -7512,14 +7630,14 @@ class CeilingService:
                     # Trial 1: Vertical
                     v_panels = CeilingService._generate_shape_aware_panels(
                         adjusted_bounding_box, adjusted_room_points, 'vertical', panel_width, panel_length,
-                        leftover_tracker=None, ceiling_thickness=ceiling_thickness, cut_l_offset=0.0
+                        leftover_tracker=None, ceiling_thickness=room_ceiling_thickness, cut_l_offset=0.0
                     )
                     v_usage = sum(p['width'] * p['length'] for p in v_panels)
                     
                     # Trial 2: Horizontal
                     h_panels = CeilingService._generate_shape_aware_panels(
                         adjusted_bounding_box, adjusted_room_points, 'horizontal', panel_width, panel_length,
-                        leftover_tracker=None, ceiling_thickness=ceiling_thickness, cut_l_offset=0.0
+                        leftover_tracker=None, ceiling_thickness=room_ceiling_thickness, cut_l_offset=0.0
                     )
                     h_usage = sum(p['width'] * p['length'] for p in h_panels)
                     
@@ -7542,7 +7660,7 @@ class CeilingService:
                     panel_width, 
                     panel_length, 
                     leftover_tracker, 
-                    ceiling_thickness, 
+                    room_ceiling_thickness, 
                     cut_l_offset=0.0,
                     panel_settings=room_panel_settings,
                 )
@@ -7827,7 +7945,9 @@ class CeilingService:
                     existing_plan = CeilingPlan.objects.filter(room=room).first()
 
                     if is_target_room:
-                        room_ceiling_thickness = room_specific_config.get('ceiling_thickness', ceiling_thickness)
+                        room_ceiling_thickness = CeilingService._room_ceiling_thickness(
+                            room, room_specific_config.get('ceiling_thickness', ceiling_thickness)
+                        )
                         room_panel_width = room_specific_config.get('panel_width', panel_width)
                         room_panel_length = room_specific_config.get('panel_length', panel_length)
                         room_custom_panel_length = room_specific_config.get('custom_panel_length', custom_panel_length)
@@ -7846,6 +7966,7 @@ class CeilingService:
                                 'support_type': support_type,
                                 'support_config': support_config,
                             },
+                            room=room,
                         )
                         room_ceiling_thickness = saved['ceiling_thickness']
                         room_panel_width = saved['panel_width']
@@ -7855,7 +7976,7 @@ class CeilingService:
                         room_support_type = saved['support_type']
                         room_support_config = saved['support_config']
                     else:
-                        room_ceiling_thickness = ceiling_thickness
+                        room_ceiling_thickness = CeilingService._room_ceiling_thickness(room, ceiling_thickness)
                         room_panel_width = panel_width
                         room_panel_length = panel_length
                         room_custom_panel_length = custom_panel_length
@@ -7863,41 +7984,12 @@ class CeilingService:
                         room_support_type = support_type
                         room_support_config = support_config
 
-                    # Ceiling face finishes: use room-specific values if provided, else fall back to project/room defaults
-                    # Defaults mirror model defaults so behavior is stable even without explicit configuration
-                    room_inner_face_material = None
-                    room_inner_face_thickness = None
-                    room_outer_face_material = None
-                    room_outer_face_thickness = None
-
-                    if is_target_room:
-                        room_inner_face_material = room_specific_config.get('inner_face_material')
-                        room_inner_face_thickness = room_specific_config.get('inner_face_thickness')
-                        room_outer_face_material = room_specific_config.get('outer_face_material')
-                        room_outer_face_thickness = room_specific_config.get('outer_face_thickness')
-
-                    # Preserve existing face materials when this room is not the one being edited.
-                    if room_inner_face_material is None or room_outer_face_material is None:
-                        existing_panel = CeilingPanel.objects.filter(room=room).first()
-                        if existing_panel:
-                            if room_inner_face_material is None:
-                                room_inner_face_material = getattr(existing_panel, 'inner_face_material', None) or 'PPGI'
-                            if room_inner_face_thickness is None:
-                                room_inner_face_thickness = getattr(existing_panel, 'inner_face_thickness', None) or 0.5
-                            if room_outer_face_material is None:
-                                room_outer_face_material = getattr(existing_panel, 'outer_face_material', None) or 'PPGI'
-                            if room_outer_face_thickness is None:
-                                room_outer_face_thickness = getattr(existing_panel, 'outer_face_thickness', None) or 0.5
-
-                    # Fallbacks: use room-level attributes if present, then hard defaults
-                    if room_inner_face_material is None:
-                        room_inner_face_material = getattr(room, 'inner_face_material', 'PPGI')
-                    if room_inner_face_thickness is None:
-                        room_inner_face_thickness = getattr(room, 'inner_face_thickness', 0.5)
-                    if room_outer_face_material is None:
-                        room_outer_face_material = getattr(room, 'outer_face_material', 'PPGI')
-                    if room_outer_face_thickness is None:
-                        room_outer_face_thickness = getattr(room, 'outer_face_thickness', 0.5)
+                    # Face finishes are defined on the room.
+                    room_faces = CeilingService._resolve_ceiling_panel_settings(room=room)
+                    room_inner_face_material = room_faces['inner_face_material']
+                    room_inner_face_thickness = room_faces['inner_face_thickness']
+                    room_outer_face_material = room_faces['outer_face_material']
+                    room_outer_face_thickness = room_faces['outer_face_thickness']
                     
                     # Prepare support configuration
                     if room_support_config is None:

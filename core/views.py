@@ -1,4 +1,6 @@
+import hmac
 import logging
+import os
 
 from django.db.models import Q, Max
 from django.middleware.csrf import get_token
@@ -19,7 +21,7 @@ from .permissions import CanAddProjectComment, PlanAnnotationPermission
 from .project_visibility import scope_queryset_for_salesman
 from .role_utils import ROLE_SALESMAN, user_can_edit
 from .services import WallService, RoomService, DoorService, CeilingService, FloorService, normalize_wall_coordinates
-from .warehouse_arrange import arrange_warehouse, layout_racks
+from .warehouse_arrange import arrange_warehouse, layout_racks, rack_places
 from .warehouse_import import parse_stock_file, placement_note
 from .share_utils import scope_queryset_for_anonymous_share
 
@@ -1761,6 +1763,22 @@ class WarehouseCatalogItemViewSet(ShareScopedModelViewSet):
         return Response(WarehouseCatalogItemSerializer(created, many=True).data)
 
 
+def _door_on_wall(door):
+    """Door position_x is a fraction along its wall, not a plan coordinate."""
+    wall = door.linked_wall
+    try:
+        ratio = float(door.position_x)
+    except (TypeError, ValueError):
+        ratio = None
+    if wall is not None and ratio is not None and -0.01 <= ratio <= 1.01:
+        t = min(1.0, max(0.0, ratio))
+        return (
+            wall.start_x + (wall.end_x - wall.start_x) * t,
+            wall.start_y + (wall.end_y - wall.start_y) * t,
+        )
+    return door.position_x, door.position_y
+
+
 class WarehouseRackViewSet(ShareScopedModelViewSet):
     queryset = WarehouseRack.objects.select_related('project', 'room').all()
     serializer_class = WarehouseRackSerializer
@@ -1774,6 +1792,59 @@ class WarehouseRackViewSet(ShareScopedModelViewSet):
         if room_id:
             queryset = queryset.filter(room_id=room_id)
         return queryset
+
+    @action(
+        detail=False,
+        methods=['get'],
+        permission_classes=[AllowAny],
+        authentication_classes=[],
+    )
+    def places(self, request):
+        """Rack places for the warehouse system. Stock is not stored here."""
+        expected = (os.environ.get('DRAWING_PLACES_TOKEN') or '').strip()
+        supplied = (
+            request.headers.get('X-Drawing-Token')
+            or request.query_params.get('token')
+            or ''
+        ).strip()
+        if (
+            not expected
+            or not supplied
+            or len(supplied) != len(expected)
+            or not hmac.compare_digest(supplied, expected)
+        ):
+            return Response(
+                {'error': 'The drawing system has not shared its rack places.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        queryset = WarehouseRack.objects.all().order_by('id')
+        project_id = request.query_params.get('project')
+        room_id = request.query_params.get('room')
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        if room_id:
+            queryset = queryset.filter(room_id=room_id)
+        racks = []
+        places = []
+        for rack in queryset:
+            rows = rack_places(rack)
+            places.extend(rows)
+            racks.append({
+                'id': rack.id,
+                'name': rack.name,
+                'room_id': rack.room_id,
+                'rack_type': rack.rack_type,
+                'length_mm': rack.length_mm,
+                'width_mm': rack.width_mm,
+                'height_mm': rack.height_mm,
+                'position_x': rack.position_x,
+                'position_y': rack.position_y,
+                'rotation_deg': rack.rotation_deg,
+                'origin': rows[0]['origin'] if rows else '',
+                'place_count': len(rows),
+                'max_length_mm': rack.length_mm,
+            })
+        return Response({'racks': racks, 'places': places})
 
     @action(detail=False, methods=['post'])
     def arrange(self, request):
@@ -1837,11 +1908,13 @@ class WarehouseRackViewSet(ShareScopedModelViewSet):
             for rack in rack_rows
         ]
         if request.data.get('layout_room'):
-            door_rows = Door.objects.filter(project_id=project_id)
-            door_dicts = [
-                {'x': door.position_x, 'y': door.position_y, 'width': door.width}
-                for door in door_rows
-            ]
+            door_rows = Door.objects.filter(project_id=project_id).select_related('linked_wall')
+            if room.storey_id and door_rows.filter(storey_id=room.storey_id).exists():
+                door_rows = door_rows.filter(storey_id=room.storey_id)
+            door_dicts = []
+            for door in door_rows:
+                door_x, door_y = _door_on_wall(door)
+                door_dicts.append({'x': door_x, 'y': door_y, 'width': door.width})
             layout = layout_racks(room.room_points or [], rack_dicts, door_dicts, aisle_mm)
             by_id = {rack.id: rack for rack in rack_rows}
             for moved in layout['moved']:
@@ -1852,10 +1925,23 @@ class WarehouseRackViewSet(ShareScopedModelViewSet):
                 rack.position_y = moved['position_y']
                 rack.rotation_deg = moved['rotation_deg']
                 rack.save(update_fields=['position_x', 'position_y', 'rotation_deg', 'updated_at'])
+                for row in rack_dicts:
+                    if row.get('id') == rack.id:
+                        row['position_x'] = rack.position_x
+                        row['position_y'] = rack.position_y
+                        row['rotation_deg'] = rack.rotation_deg
+            notes = list(layout['notes'])
+            arm_racks = [rack for rack in rack_rows if rack.rack_type == 'cantilever']
+            if arm_racks:
+                notes.append(
+                    f'{len(arm_racks)} arm racks, {len(arm_racks) * 9} empty places. '
+                    'The Warehouse tab puts the bars on those places.'
+                )
             all_racks = WarehouseRack.objects.filter(project_id=project_id).order_by('id')
             return Response({
-                'notes': layout['notes'],
-                'floor_zone': layout['floor_zone'],
+                'notes': notes,
+                'floor_zone': layout.get('floor_zone'),
+                'floor_areas': layout.get('floor_areas') or [],
                 'sight_aisle': layout['sight_aisle'],
                 'racks': WarehouseRackSerializer(all_racks, many=True).data,
             })

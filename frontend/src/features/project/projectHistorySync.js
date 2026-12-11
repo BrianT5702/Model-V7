@@ -11,7 +11,9 @@ const WALL_COMPARE_KEYS = [
 const ROOM_COMPARE_KEYS = [
   'room_name', 'height', 'room_points', 'walls', 'storey',
   'label_position', 'base_elevation_mm', 'floor_type', 'floor_thickness',
-  'floor_layers', 'temperature', 'temperature_min', 'temperature_max',
+  'floor_layers', 'ceiling_thickness',
+  'inner_face_material', 'inner_face_thickness', 'outer_face_material', 'outer_face_thickness',
+  'temperature', 'temperature_min', 'temperature_max',
 ];
 
 const DOOR_COMPARE_KEYS = [

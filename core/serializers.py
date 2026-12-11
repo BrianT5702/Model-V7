@@ -406,10 +406,16 @@ class WarehouseCatalogItemSerializer(serializers.ModelSerializer):
 
 
 class WarehouseRackSerializer(serializers.ModelSerializer):
+    places = serializers.SerializerMethodField()
+
     class Meta:
         model = WarehouseRack
-        fields = '__all__'
-        read_only_fields = ['created_at', 'updated_at']
+        fields = [field.name for field in WarehouseRack._meta.fields] + ['places']
+        read_only_fields = ['created_at', 'updated_at', 'places']
+
+    def get_places(self, rack):
+        from .warehouse_arrange import rack_places
+        return rack_places(rack)
 
     def validate_length_mm(self, value):
         if value <= 0:
@@ -878,6 +884,7 @@ class PlanAnnotationSerializer(serializers.ModelSerializer):
             'created_by',
             'created_by_username',
             'text',
+            'kind',
             'position_x',
             'position_y',
             'box_width_mm',

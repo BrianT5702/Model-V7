@@ -24,6 +24,8 @@ import {
 import { calculatePolygonVisualCenter, calculateIntersection, isPointInPolygon } from '../canvas/utils';
 import { calculateGhostDataForStorey } from './pdfVectorWallPlan';
 import { fitPdfRoomLabelText } from './pdfRoomLabelFit';
+import { buildRoomSpecMark } from '../room/roomLabelUtils';
+import { drawRoomSpecMarkPdf } from '../room/RoomSpecMark';
 import {
     panelNeedsNylonSupport,
     getAutoNylonHangerOffsets
@@ -2088,7 +2090,7 @@ function roomBBoxModel(room) {
  * Uses same shrink/wrap-to-room fit as wall plan export.
  */
 function drawRoomNameLabelsOnPdf(doc, storeyRooms, transformX, transformY, scale, options = {}) {
-    const { kind, slabWidth = 1210, slabLength = 3000 } = options;
+    const { kind, slabWidth = 1210, slabLength = 3000, walls = [] } = options;
     const MIN_W_PDF_MM = 5;
     const MIN_H_PDF_MM = 4;
 
@@ -2122,14 +2124,24 @@ function drawRoomNameLabelsOnPdf(doc, storeyRooms, transformX, transformY, scale
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(fontPt);
         doc.setTextColor(107, 114, 128);
+        const spec = buildRoomSpecMark(room, walls);
+        const markW = fontPt * 0.32;
+        const markH = markW * 1.2;
+        const markGap = Math.max(0.35, lineGapMm * 0.25);
         const totalH = lines.length * lineGapMm;
-        const startY = ty - totalH / 2 + lineGapMm / 2;
+        const showMark = markW >= 2.2 && hPdf >= totalH + markGap + markH + 1;
+        const blockH = showMark ? totalH + markGap + markH : totalH;
+        const startY = ty - blockH / 2 + lineGapMm / 2;
         lines.forEach((line, idx) => {
             doc.text(line, tx, startY + idx * lineGapMm, {
                 align: 'center',
                 baseline: 'middle',
             });
         });
+        const nameBottom = startY + (lines.length - 1) * lineGapMm;
+        if (showMark) {
+            drawRoomSpecMarkPdf(doc, tx, nameBottom + markGap + markH / 2, spec, markW);
+        }
 
         if (kind === 'floor' && isSlabRoom && hPdf >= minH * 1.5) {
             const roomArea = calculateRoomAreaModel(room);
@@ -2138,7 +2150,7 @@ function drawRoomNameLabelsOnPdf(doc, storeyRooms, transformX, transformY, scale
                 const slabsNeeded = Math.ceil(roomArea / slabArea);
                 const slabText = `${slabsNeeded} slab${slabsNeeded === 1 ? '' : 's'} · ${Math.round(slabWidth)}×${Math.round(slabLength)}`;
                 const slabFontPt = Math.max(2.2, fontPt * 0.82);
-                const nameBlockBottom = startY + (lines.length - 1) * lineGapMm;
+                const nameBlockBottom = showMark ? nameBottom + markGap + markH : nameBottom;
                 const slabGap = Math.max(lineGapMm * 0.95, fontPt * 0.28);
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(slabFontPt);
@@ -2718,7 +2730,8 @@ function drawPlanPage(doc, {
     drawRoomNameLabelsOnPdf(doc, storeyRooms, transformX, transformY, scale, {
         kind,
         slabWidth,
-        slabLength
+        slabLength,
+        walls: storeyWalls
     });
 
     doc.setFontSize(8);

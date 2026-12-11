@@ -4,8 +4,19 @@ import { useTheme } from '../theme/ThemeContext';
 import {
     getPlanNoteBoxSizeMm,
     getPlanNoteBoxSizePx,
+    isPlanXMark,
     PLAN_NOTE_MIN_SCREEN_SIZE,
 } from './planAnnotationUtils';
+
+export function PlanXMarkGraphic({ className = '' }) {
+    return (
+        <svg viewBox="0 0 100 100" className={`block h-full w-full ${className}`} aria-hidden="true">
+            <rect x="3" y="3" width="94" height="94" fill="none" stroke="currentColor" strokeWidth="4" />
+            <line x1="3" y1="3" x2="97" y2="97" stroke="currentColor" strokeWidth="4" />
+            <line x1="97" y1="3" x2="3" y2="97" stroke="currentColor" strokeWidth="4" />
+        </svg>
+    );
+}
 
 const DRAG_THRESHOLD_PX = 5;
 
@@ -48,6 +59,7 @@ const InteractivePlanAnnotation = ({
     const canvasX = annotation.position_x * scaleFactor + offsetX;
     const canvasY = annotation.position_y * scaleFactor + offsetY;
     const { width: boxWidthPx, height: boxHeightPx } = getPlanNoteBoxSizePx(annotation, scaleFactor);
+    const isXMark = isPlanXMark(annotation);
 
     useEffect(() => {
         setDraftText(annotation.text || '');
@@ -83,7 +95,7 @@ const InteractivePlanAnnotation = ({
             if (event.target.tagName === 'TEXTAREA' || event.target.tagName === 'INPUT') {
                 return;
             }
-            if (event.key === 'Enter' || event.key === 'F2') {
+            if ((event.key === 'Enter' || event.key === 'F2') && !isPlanXMark(annotation)) {
                 event.preventDefault();
                 setIsEditing(true);
             }
@@ -243,20 +255,27 @@ const InteractivePlanAnnotation = ({
             }
             const deltaX = (event.clientX - resizeStartRef.current.startClientX) / scaleFactor;
             const deltaY = (event.clientY - resizeStartRef.current.startClientY) / scaleFactor;
-            onUpdate?.(annotation.id, {
-                box_width_mm: Math.max(minSizeMm, resizeStartRef.current.startWidthMm + deltaX),
-                box_height_mm: Math.max(minSizeMm, resizeStartRef.current.startHeightMm + deltaY),
-            }, { transient: true });
+            const nextSize = nextBoxSize(deltaX, deltaY);
+            onUpdate?.(annotation.id, nextSize, { transient: true });
         };
 
-        const handleMouseUp = (event) => {
+        const nextBoxSize = (deltaX, deltaY) => {
+            if (isPlanXMark(annotation)) {
+                const delta = Math.abs(deltaX) >= Math.abs(deltaY) ? deltaX : deltaY;
+                const size = Math.max(minSizeMm, resizeStartRef.current.startWidthMm + delta);
+                return { box_width_mm: size, box_height_mm: size };
+            }
+            return {
+                box_width_mm: Math.max(minSizeMm, resizeStartRef.current.startWidthMm + deltaX),
+                box_height_mm: Math.max(minSizeMm, resizeStartRef.current.startHeightMm + deltaY),
+            };
+        };
+
+        const handleMouseUp = () => {
             if (resizeStartRef.current) {
                 const deltaX = (event.clientX - resizeStartRef.current.startClientX) / scaleFactor;
                 const deltaY = (event.clientY - resizeStartRef.current.startClientY) / scaleFactor;
-                onUpdate?.(annotation.id, {
-                    box_width_mm: Math.max(minSizeMm, resizeStartRef.current.startWidthMm + deltaX),
-                    box_height_mm: Math.max(minSizeMm, resizeStartRef.current.startHeightMm + deltaY),
-                });
+                onUpdate?.(annotation.id, nextBoxSize(deltaX, deltaY));
             }
             resizeStartRef.current = null;
             setIsResizing(false);
@@ -289,16 +308,22 @@ const InteractivePlanAnnotation = ({
             onClick={(event) => event.stopPropagation()}
         >
             <div
-                className={`plan-annotation-box h-full rounded-lg border shadow-md flex flex-col overflow-hidden ${
-                    isSelected
-                        ? 'border-amber-500 ring-2 ring-amber-300'
-                        : isDark
-                            ? 'border-gray-600'
-                            : 'border-gray-300'
-                } ${isDark ? 'bg-gray-900/95 text-gray-100' : 'bg-white/95 text-gray-900'}`}
+                className={isXMark
+                    ? `h-full ${isSelected ? 'ring-2 ring-amber-400 ring-offset-1' : ''} ${
+                        isDark ? 'text-gray-100' : 'text-gray-900'
+                    }`
+                    : `plan-annotation-box h-full rounded-lg border shadow-md flex flex-col overflow-hidden ${
+                        isSelected
+                            ? 'border-amber-500 ring-2 ring-amber-300'
+                            : isDark
+                                ? 'border-gray-600'
+                                : 'border-gray-300'
+                    } ${isDark ? 'bg-gray-900/95 text-gray-100' : 'bg-white/95 text-gray-900'}`}
                 style={{ width: `${boxWidthPx}px`, height: `${boxHeightPx}px` }}
             >
-                {isEditing ? (
+                {isXMark ? (
+                    <PlanXMarkGraphic />
+                ) : isEditing ? (
                     <textarea
                         ref={textareaRef}
                         value={draftText}
@@ -332,6 +357,7 @@ const InteractivePlanAnnotation = ({
                 <div className={`mt-1 flex flex-wrap items-center gap-1 rounded-lg border px-1.5 py-1 shadow-sm ${
                     isDark ? 'bg-gray-900/95 border-gray-600' : 'bg-white/95 border-gray-300'
                 }`}>
+                    {!isXMark && (
                     <button
                         type="button"
                         onClick={startEditing}
@@ -344,6 +370,8 @@ const InteractivePlanAnnotation = ({
                         <FaPencilAlt className="w-3 h-3" />
                         Edit
                     </button>
+                    )}
+                    {!isXMark && (
                     <button
                         type="button"
                         onClick={(event) => {
@@ -361,7 +389,8 @@ const InteractivePlanAnnotation = ({
                         <FaArrowRight className="w-3 h-3" />
                         {isPlacingArrow ? 'Click plan for arrow tip' : hasArrow ? 'Move arrow' : 'Arrow'}
                     </button>
-                    {hasArrow && (
+                    )}
+                    {!isXMark && hasArrow && (
                         <button
                             type="button"
                             onClick={(event) => {
@@ -398,7 +427,7 @@ const InteractivePlanAnnotation = ({
             {editControlsEnabled && isSelected && !isEditing && (
                 <button
                     type="button"
-                    aria-label="Resize note box"
+                    aria-label={isXMark ? 'Resize X mark' : 'Resize note box'}
                     className="plan-annotation-resize-handle absolute h-4 w-4 cursor-se-resize rounded-sm border border-amber-500 bg-amber-300 shadow"
                     style={{
                         top: `${boxHeightPx - 8}px`,

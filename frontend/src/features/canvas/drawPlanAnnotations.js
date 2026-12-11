@@ -1,5 +1,5 @@
 import { isPlanCanvasDark } from './planCanvasTheme';
-import { getPlanNoteBoxSizeMm, getPlanNoteBoxSizePx } from './planAnnotationUtils';
+import { getPlanNoteBoxSizeMm, getPlanNoteBoxSizePx, getPlanXMarkBoxMm, isPlanXMark } from './planAnnotationUtils';
 
 const hasArrowTarget = (annotation) => (
     annotation?.arrow_target_x != null && annotation?.arrow_target_y != null
@@ -66,6 +66,42 @@ export function drawPlanAnnotationArrows(context, annotations, scaleFactor, offs
         );
         context.closePath();
         context.fill();
+        context.restore();
+    });
+}
+
+export function drawPlanXMarks(context, annotations, scaleFactor, offsetX, offsetY, strokeColor) {
+    if (!Array.isArray(annotations) || annotations.length === 0) {
+        return;
+    }
+
+    const stroke = strokeColor || (isPlanCanvasDark() ? '#f3f4f6' : '#111827');
+
+    annotations.forEach((annotation) => {
+        if (!isPlanXMark(annotation)) {
+            return;
+        }
+
+        const { box_width_mm, box_height_mm } = getPlanXMarkBoxMm(annotation);
+        const x = annotation.position_x * scaleFactor + offsetX;
+        const y = annotation.position_y * scaleFactor + offsetY;
+        const width = box_width_mm * scaleFactor;
+        const height = box_height_mm * scaleFactor;
+        const lineWidth = Math.max(1.5, Math.min(width, height) * 0.045);
+
+        context.save();
+        context.strokeStyle = stroke;
+        context.lineWidth = lineWidth;
+        context.lineCap = 'square';
+        context.lineJoin = 'miter';
+        context.setLineDash([]);
+        context.strokeRect(x, y, width, height);
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(x + width, y + height);
+        context.moveTo(x + width, y);
+        context.lineTo(x, y + height);
+        context.stroke();
         context.restore();
     });
 }

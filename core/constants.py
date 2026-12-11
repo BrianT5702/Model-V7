@@ -73,6 +73,7 @@ CEILING_JOINT_TYPES = [
 FACE_MATERIALS = [
     ('PPGI', 'PPGI'),
     ('S/Steel', 'S/Steel'),
+    ('Aluminium', 'Aluminium'),
     ('PVC', 'PVC'),
 ]
 

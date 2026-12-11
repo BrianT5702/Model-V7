@@ -23,6 +23,8 @@ import { lineLiesOnSide1 } from '../canvas/wallFaceSides';
 import { buildDoorSchedule, doorMarkColor, isDoubleConfiguration } from '../door/doorSchedule';
 import { withPlanCanvasLightTheme } from '../canvas/planCanvasTheme';
 import { fitPdfRoomLabelText } from './pdfRoomLabelFit';
+import { buildRoomSpecMark } from '../room/roomLabelUtils';
+import { drawRoomSpecMarkPdf } from '../room/RoomSpecMark';
 
 function fillLocalQuad(doc, transformDoorPoint, corners, rgb) {
     const p = corners.map(([x, y]) => transformDoorPoint(x, y));
@@ -352,7 +354,8 @@ export function drawVectorWallPlan(
     fitToPage,
     /** When false, wall outline lines run continuously through door openings (doors still drawn on top). */
     breakWallLinesAtDoors = true,
-    panelOptimization = null
+    panelOptimization = null,
+    planMarks = []
 ) {
                     // Add new page for vector plan
                     doc.addPage('a4', planPageOrientation);
@@ -442,6 +445,20 @@ export function drawVectorWallPlan(
                                 maxY = Math.max(maxY, labelY);
                             }
                         }
+                    });
+
+                    (planMarks || []).forEach((mark) => {
+                        if (mark?.kind !== 'xmark') {
+                            return;
+                        }
+                        const markX = Number(mark.position_x) || 0;
+                        const markY = Number(mark.position_y) || 0;
+                        const markW = Number(mark.box_width_mm) > 0 ? Number(mark.box_width_mm) : 400;
+                        const markH = Number(mark.box_height_mm) > 0 ? Number(mark.box_height_mm) : 400;
+                        minX = Math.min(minX, markX, markX + markW);
+                        minY = Math.min(minY, markY, markY + markH);
+                        maxX = Math.max(maxX, markX, markX + markW);
+                        maxY = Math.max(maxY, markY, markY + markH);
                     });
                     
                     // From doors (if they have position data)
@@ -684,14 +701,26 @@ export function drawVectorWallPlan(
                                 doc.setTextColor(100, 100, 100);
                                 const tx = transformX(labelX);
                                 const ty = transformY(labelY);
+                                const spec = buildRoomSpecMark(room, allWalls || wallsToDraw);
+                                const ys = normalizedPolygon.map((p) => p.y);
+                                const roomPdfH = (Math.max(...ys) - Math.min(...ys)) * scale;
+                                const markW = fontPt * 0.32;
+                                const markH = markW * 1.2;
+                                const markGap = Math.max(0.35, lineGapMm * 0.25);
                                 const totalH = lines.length * lineGapMm;
-                                const startY = ty - totalH / 2 + lineGapMm / 2;
+                                const showMark = markW >= 2.2 && roomPdfH >= totalH + markGap + markH + 1;
+                                const blockH = showMark ? totalH + markGap + markH : totalH;
+                                const startY = ty - blockH / 2 + lineGapMm / 2;
                                 lines.forEach((line, idx) => {
                                     doc.text(line, tx, startY + idx * lineGapMm, {
                                         align: 'center',
                                         baseline: 'middle',
                                     });
                                 });
+                                if (showMark) {
+                                    const nameBottom = startY + (lines.length - 1) * lineGapMm;
+                                    drawRoomSpecMarkPdf(doc, tx, nameBottom + markGap + markH / 2, spec, markW);
+                                }
                                 doc.setTextColor(0, 0, 0);
                             }
                         }
@@ -1871,6 +1900,28 @@ export function drawVectorWallPlan(
                         }
                     });
                     
+                    (planMarks || []).forEach((mark) => {
+                        if (mark?.kind !== 'xmark') {
+                            return;
+                        }
+                        const markW = Number(mark.box_width_mm) > 0 ? Number(mark.box_width_mm) : 400;
+                        const markH = Number(mark.box_height_mm) > 0 ? Number(mark.box_height_mm) : 400;
+                        const x0 = transformX(Number(mark.position_x) || 0);
+                        const y0 = transformY(Number(mark.position_y) || 0);
+                        const x1 = transformX((Number(mark.position_x) || 0) + markW);
+                        const y1 = transformY((Number(mark.position_y) || 0) + markH);
+                        const left = Math.min(x0, x1);
+                        const top = Math.min(y0, y1);
+                        const width = Math.abs(x1 - x0);
+                        const height = Math.abs(y1 - y0);
+                        doc.setLineDashPattern([], 0);
+                        doc.setDrawColor(0, 0, 0);
+                        doc.setLineWidth(Math.max(0.18, Math.min(width, height) * 0.04));
+                        doc.rect(left, top, width, height, 'S');
+                        doc.line(x0, y0, x1, y1);
+                        doc.line(x1, y0, x0, y1);
+                    });
+
                     // ===== DRAW DIMENSIONS (same logic as wall plan canvas via drawing.js) =====
                     const PDF_DIM_RENDER_PX_PER_MM = 8;
                     const wallPanelsMapForFilter = buildWallPanelsMapForFilter(
@@ -2024,6 +2075,31 @@ export async function fetchMergedWallIntersections(api, projectId, wallsForVecto
     return intersections;
 }
 
+export async function fetchPlanAnnotationsForPdf(api, projectId) {
+    if (!api || !projectId) {
+        return [];
+    }
+    try {
+        const response = await api.get(`/plan-annotations/?project=${projectId}`);
+        const data = response?.data;
+        if (Array.isArray(data)) {
+            return data;
+        }
+        if (Array.isArray(data?.results)) {
+            return data.results;
+        }
+    } catch (error) {
+        console.warn('Could not load plan marks for the wall plan PDF:', error);
+    }
+    return [];
+}
+
+export function xMarksForStorey(annotations, matchesActiveStorey) {
+    return (annotations || []).filter((mark) => (
+        mark?.kind === 'xmark' && matchesActiveStorey(mark.storey ?? mark.storey_id)
+    ));
+}
+
 function sortStoreysForWallPdf(storeys) {
     return [...storeys].sort((a, b) => {
         const orderDiff = (a.order ?? 0) - (b.order ?? 0);
@@ -2053,6 +2129,7 @@ export async function buildWallPlanPreviewPdfBlob({
     }
     const wallsForVector = walls;
     const intersections = await fetchMergedWallIntersections(api, projectId, wallsForVector);
+    const planAnnotations = await fetchPlanAnnotationsForPdf(api, projectId);
     const orient = planPageOrientation === 'landscape' ? 'landscape' : 'portrait';
     const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: orient });
 
@@ -2122,7 +2199,9 @@ export async function buildWallPlanPreviewPdfBlob({
                     wallsForVector,
                     planPageOrientation,
                     fitToPage,
-                    false
+                    false,
+                    null,
+                    xMarksForStorey(planAnnotations, matchesActiveStorey)
                 );
                 anyPage = true;
             }
@@ -2141,7 +2220,9 @@ export async function buildWallPlanPreviewPdfBlob({
             wallsForVector,
             planPageOrientation,
             fitToPage,
-            false
+            false,
+            null,
+            (planAnnotations || []).filter((mark) => mark?.kind === 'xmark')
         );
         anyPage = true;
     }

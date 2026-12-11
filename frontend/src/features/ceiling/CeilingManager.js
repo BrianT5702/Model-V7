@@ -9,7 +9,27 @@ import { panelNeedsNylonSupport } from './nylonHangerUtils';
 import useScrollContainment from '../../utils/useScrollContainment';
 
 const DEFAULT_CEILING_PANEL_LENGTH_MM = 6000;
+const DEFAULT_CEILING_THICKNESS_MM = 150;
 const CEILING_PLAN_TIMEOUT_MS = 120000;
+
+function ceilingThicknessForRoom(room, fallback = DEFAULT_CEILING_THICKNESS_MM) {
+    const defined = Number(room?.ceiling_thickness);
+    if (Number.isFinite(defined) && defined > 0) return defined;
+    const planned = Number(room?.ceiling_plan?.ceiling_thickness ?? room?.zone_ceiling_plan?.ceiling_thickness);
+    if (Number.isFinite(planned) && planned > 0) return planned;
+    return fallback;
+}
+
+function ceilingFacesForRoom(room) {
+    const innerSheet = Number(room?.inner_face_thickness);
+    const outerSheet = Number(room?.outer_face_thickness);
+    return {
+        innerFaceMaterial: room?.inner_face_material || 'PPGI',
+        innerFaceThickness: Number.isFinite(innerSheet) && innerSheet > 0 ? innerSheet : 0.5,
+        outerFaceMaterial: room?.outer_face_material || 'PPGI',
+        outerFaceThickness: Number.isFinite(outerSheet) && outerSheet > 0 ? outerSheet : 0.5,
+    };
+}
 
 const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGenerated, onWallsUpdated = null, updateSharedPanelData = null, sharedPanelData = null, layoutPreview = null }) => {
     const { isAuthenticated } = useAuth();
@@ -64,12 +84,11 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
     const [panelWidth, setPanelWidth] = useState(1150);
     const [panelLength, setPanelLength] = useState('custom');
     const [customPanelLength, setCustomPanelLength] = useState(DEFAULT_CEILING_PANEL_LENGTH_MM);
-    const [ceilingThickness, setCeilingThickness] = useState(150);
 
-    // Per-room ceiling configuration (thickness, panel size, finishes, orientation)
-    // roomEditConfig = currently selected room's config
+    // Per-room ceiling configuration (panel size, finishes, orientation).
+    // Thickness comes from the room definition, not from this tab.
     const [roomEditConfig, setRoomEditConfig] = useState({
-        ceilingThickness,
+        ceilingThickness: DEFAULT_CEILING_THICKNESS_MM,
         panelWidth,
         panelLength,
         customPanelLength,
@@ -83,7 +102,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
     const [roomConfigsByRoomId, setRoomConfigsByRoomId] = useState({});
 
     const [zoneEditConfig, setZoneEditConfig] = useState({
-        ceilingThickness,
+        ceilingThickness: DEFAULT_CEILING_THICKNESS_MM,
         panelWidth,
         panelLength,
         customPanelLength,
@@ -103,12 +122,6 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
     const supportType = enableNylonHangers && !enableAluSuspension ? 'nylon' : 
                         enableAluSuspension && !enableNylonHangers ? 'alu' : 'mixed';
 
-    // Ceiling face configuration (inner/outer materials + sheet thickness)
-    const [ceilingInnerFaceMaterial, setCeilingInnerFaceMaterial] = useState('PPGI');
-    const [ceilingInnerFaceThickness, setCeilingInnerFaceThickness] = useState(0.5);
-    const [ceilingOuterFaceMaterial, setCeilingOuterFaceMaterial] = useState('PPGI');
-    const [ceilingOuterFaceThickness, setCeilingOuterFaceThickness] = useState(0.5);
-    
     // Track if current plan needs regeneration due to dimension changes
     const [planNeedsRegeneration, setPlanNeedsRegeneration] = useState(false);
 
@@ -218,14 +231,14 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
     useEffect(() => {
         if (activeZone) {
             setZoneEditConfig({
-                ceilingThickness: activeZone.ceiling_thickness ?? ceilingThickness,
+                ceilingThickness: activeZone.ceiling_thickness ?? DEFAULT_CEILING_THICKNESS_MM,
                 panelWidth: activeZone.panel_width ?? panelWidth,
                 panelLength: activeZone.panel_length ?? 'auto',
                 customPanelLength: activeZone.custom_panel_length ?? customPanelLength,
                 orientationStrategy: activeZone.orientation_strategy ?? selectedOrientationStrategy
             });
         }
-    }, [activeZone, ceilingThickness, panelWidth, panelLength, customPanelLength, selectedOrientationStrategy]);
+    }, [activeZone, panelWidth, panelLength, customPanelLength, selectedOrientationStrategy]);
 
     useEffect(() => {
         const currentRoomKey = normalizeRoomKey(selectedRoomId);
@@ -364,7 +377,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
 
         const groupedMap = new Map();
         panels.forEach(panel => {
-            const panelThickness = panel.thickness || ceilingThickness;
+            const panelThickness = panel.thickness || activeZone?.ceiling_thickness || DEFAULT_CEILING_THICKNESS_MM;
             const isCut = !!(panel.is_cut_panel || panel.is_cut);
             const panelType = isCut ? 'cut' : 'full';
             const isVertical = panel.width >= panel.length;
@@ -405,7 +418,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
             panels,
             groupedPanels: sortMaterialPanels(Array.from(groupedMap.values()))
         };
-    }, [activeZone, ceilingThickness]);
+    }, [activeZone]);
 
     const selectedRoomPanelStats = useMemo(() => {
         if (!selectedRoomId) return null;
@@ -417,8 +430,11 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
         const cut = total - full;
 
         const groupedMap = new Map();
+        const roomThickness = ceilingThicknessForRoom(
+            allRooms.find(room => room.id === selectedRoomId)
+        );
         panels.forEach(panel => {
-            const panelThickness = panel.thickness || ceilingThickness;
+            const panelThickness = panel.thickness || roomThickness;
             const isCut = !!(panel.is_cut_panel || panel.is_cut);
             const panelType = isCut ? 'cut' : 'full';
             const isVertical = panel.width >= panel.length;
@@ -459,7 +475,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
             panels,
             groupedPanels: sortMaterialPanels(Array.from(groupedMap.values()))
         };
-    }, [selectedRoomId, ceilingPanels, ceilingThickness]);
+    }, [selectedRoomId, ceilingPanels, allRooms]);
 
     const selectedMergeRooms = useMemo(() => {
         return roomsAvailableForMerge.filter(room => mergeSelection.includes(room.id));
@@ -644,11 +660,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 includeAccessories: nylonHangerOptions.includeAccessories,
                 includeCable: nylonHangerOptions.includeCable,
                 aluSuspensionCustomDrawing: aluSuspensionCustomDrawing,
-                panelsNeedSupport: panelsNeedSupport,
-                ceilingInnerFaceMaterial,
-                ceilingInnerFaceThickness,
-                ceilingOuterFaceMaterial,
-                ceilingOuterFaceThickness
+                panelsNeedSupport: panelsNeedSupport
             };
             
             // Only update if values actually changed
@@ -659,11 +671,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 prev.includeAccessories !== currentOptions.includeAccessories ||
                 prev.includeCable !== currentOptions.includeCable ||
                 prev.aluSuspensionCustomDrawing !== currentOptions.aluSuspensionCustomDrawing ||
-                prev.panelsNeedSupport !== currentOptions.panelsNeedSupport ||
-                prev.ceilingInnerFaceMaterial !== currentOptions.ceilingInnerFaceMaterial ||
-                prev.ceilingInnerFaceThickness !== currentOptions.ceilingInnerFaceThickness ||
-                prev.ceilingOuterFaceMaterial !== currentOptions.ceilingOuterFaceMaterial ||
-                prev.ceilingOuterFaceThickness !== currentOptions.ceilingOuterFaceThickness;
+                prev.panelsNeedSupport !== currentOptions.panelsNeedSupport;
             
             if (hasChanged) {
                 prevSupportOptionsRef.current = currentOptions;
@@ -678,11 +686,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
         nylonHangerOptions.includeAccessories,
         nylonHangerOptions.includeCable,
         aluSuspensionCustomDrawing,
-        panelsNeedSupport,
-        ceilingInnerFaceMaterial,
-        ceilingInnerFaceThickness,
-        ceilingOuterFaceMaterial,
-        ceilingOuterFaceThickness
+        panelsNeedSupport
     ]);
     
     // Save custom supports to backend when they change (debounced)
@@ -757,35 +761,16 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 }
 
                 const selectedRoom = allRooms.find(r => r.id === currentRoomId);
-                const roomIdNum = typeof currentRoomId === 'string' ? parseInt(currentRoomId, 10) : currentRoomId;
-                // Try to find at least one panel for this room to infer face finishes
-                const firstPanelForRoom = ceilingPanels.find(p => {
-                    const pid = p.room_id ?? p.room;
-                    return pid !== undefined && String(pid) === String(roomIdNum);
-                });
-                
-                const intMat = firstPanelForRoom?.inner_face_material ?? ceilingInnerFaceMaterial;
-                const intThk = firstPanelForRoom?.inner_face_thickness ?? ceilingInnerFaceThickness;
-                const extMat = firstPanelForRoom?.outer_face_material ?? ceilingOuterFaceMaterial;
-                const extThk = firstPanelForRoom?.outer_face_thickness ?? ceilingOuterFaceThickness;
+                const roomFaces = ceilingFacesForRoom(selectedRoom);
                 
                 if (selectedRoom && selectedRoom.ceiling_plan) {
-                    // Use the room's current ceiling plan settings + inferred face finishes
-                    console.log(`🔄 [Room Config] Loading config for room ${currentRoomId} from ceiling plan + panels`, {
-                        orientation: selectedRoom.ceiling_plan.orientation_strategy,
-                        inner_face_material: intMat,
-                        outer_face_material: extMat
-                    });
                     const initialConfig = {
-                        ceilingThickness: selectedRoom.ceiling_plan.ceiling_thickness || ceilingThickness,
+                        ceilingThickness: ceilingThicknessForRoom(selectedRoom),
                         panelWidth: selectedRoom.ceiling_plan.panel_width || panelWidth,
                         panelLength: selectedRoom.ceiling_plan.panel_length || panelLength,
                         customPanelLength: selectedRoom.ceiling_plan.custom_panel_length || customPanelLength,
                         orientationStrategy: selectedRoom.ceiling_plan.orientation_strategy || selectedOrientationStrategy,
-                        innerFaceMaterial: intMat,
-                        innerFaceThickness: intThk,
-                        outerFaceMaterial: extMat,
-                        outerFaceThickness: extThk
+                        ...roomFaces
                     };
                     setRoomEditConfig(initialConfig);
                     setRoomConfigsByRoomId(prev => ({
@@ -793,18 +778,13 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                         [currentRoomKey]: initialConfig
                     }));
                 } else {
-                    // Use global settings as fallback (including global face finishes)
-                    console.log(`🔄 [Room Config] Loading default config for room ${currentRoomId} (no ceiling_plan)`);                    
                     const defaultConfig = {
-                        ceilingThickness: ceilingThickness,
+                        ceilingThickness: ceilingThicknessForRoom(selectedRoom),
                         panelWidth: panelWidth,
                         panelLength: panelLength,
                         customPanelLength: customPanelLength,
                         orientationStrategy: selectedOrientationStrategy,
-                        innerFaceMaterial: ceilingInnerFaceMaterial,
-                        innerFaceThickness: ceilingInnerFaceThickness,
-                        outerFaceMaterial: ceilingOuterFaceMaterial,
-                        outerFaceThickness: ceilingOuterFaceThickness
+                        ...roomFaces
                     };
                     setRoomEditConfig(defaultConfig);
                     setRoomConfigsByRoomId(prev => ({
@@ -821,15 +801,10 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
         selectedRoomId,
         allRooms,
         ceilingPanels,
-        ceilingThickness,
         panelWidth,
         panelLength,
         customPanelLength,
         selectedOrientationStrategy,
-        ceilingInnerFaceMaterial,
-        ceilingInnerFaceThickness,
-        ceilingOuterFaceMaterial,
-        ceilingOuterFaceThickness,
         roomConfigsByRoomId,
         normalizeRoomKey,
     ]);
@@ -1039,12 +1014,9 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                         panelWidth,
                         panelLength,
                         customPanelLength,
-                        ceilingThickness,
+                        ceilingThickness: ceilingThicknessForRoom(allRooms.find(room => room.id === roomIdNum)),
                         orientationStrategy: selectedOrientationStrategy,
-                        innerFaceMaterial: ceilingInnerFaceMaterial,
-                        innerFaceThickness: ceilingInnerFaceThickness,
-                        outerFaceMaterial: ceilingOuterFaceMaterial,
-                        outerFaceThickness: ceilingOuterFaceThickness
+                        ...ceilingFacesForRoom(allRooms.find(room => room.id === roomIdNum))
                     };
                     await generateCeilingPlanForRoom(roomIdNum, regenConfig, { skipJointSave: true });
                 }
@@ -1203,6 +1175,13 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
             return;
         }
 
+        const mergeThicknesses = selectedRooms.map(room => ceilingThicknessForRoom(room));
+        const uniqueThicknesses = new Set(mergeThicknesses.map(value => Math.round(value)));
+        if (uniqueThicknesses.size > 1) {
+            setMergeError('Selected rooms must use the same ceiling thickness. Set it on each room before merging.');
+            return;
+        }
+
         setIsMerging(true);
         setMergeError(null);
 
@@ -1210,7 +1189,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
             const payload = {
                 project_id: parseInt(projectId),
                 room_ids: mergeSelection,
-                ceiling_thickness: ceilingThickness,
+                ceiling_thickness: mergeThicknesses[0],
                 orientation_strategy: selectedOrientationStrategy,
                 panel_width: panelWidth,
                 panel_length: panelLength === 'auto' ? 'auto' : customPanelLength,
@@ -1341,8 +1320,8 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 }
             }
 
-            // Use panel thickness if available, otherwise use the current ceiling thickness setting
-            const panelThickness = panel.thickness || ceilingThickness;
+            const panelRoom = (roomList || []).find(room => room.id === panel.room_id);
+            const panelThickness = panel.thickness || ceilingThicknessForRoom(panelRoom);
             
             // SWAP: For vertical panels, swap width and length values (keep horizontal unchanged)
             const isVertical = panel.width >= panel.length;
@@ -1380,7 +1359,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
 
         // Same order as wall plan material list
         return sortMaterialPanels(Array.from(panelsByDimension.values()));
-    }, [allRooms, ceilingThickness, selectedRoomId, showAllRooms]);
+    }, [allRooms, selectedRoomId, showAllRooms]);
 
     const handleSwapPanels = useCallback(async () => {
         if (!canEdit) return;
@@ -1675,9 +1654,6 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 // Only hydrate generation controls from the saved plan on initial project load.
                 // Re-applying on every reload was resetting Thickness while the user typed.
                 if (applyUiParams) {
-                    if (existingPlan.ceiling_thickness) {
-                        setCeilingThickness(existingPlan.ceiling_thickness);
-                    }
                     if (existingPlan.orientation_strategy) {
                         setSelectedOrientationStrategy(existingPlan.orientation_strategy);
                     }
@@ -1805,8 +1781,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
             const response = await api.post('/ceiling-plans/analyze_orientations/', {
                 project_id: parseInt(projectId),
                 panel_width: panelWidth,
-                panel_length: panelLength === 'auto' ? 'auto' : customPanelLength,
-                ceiling_thickness: ceilingThickness
+                panel_length: panelLength === 'auto' ? 'auto' : customPanelLength
             }, { timeout: CEILING_PLAN_TIMEOUT_MS });
             
             if (response.data && !response.data.error) {
@@ -1816,7 +1791,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
         } catch (error) {
             console.error('Error loading orientation analysis:', error);
         }
-    }, [projectId, panelWidth, panelLength, customPanelLength, ceilingThickness]);
+    }, [projectId, panelWidth, panelLength, customPanelLength]);
 
     const applyLayoutPreviewData = useCallback((preview) => {
         if (!preview) {
@@ -1986,9 +1961,10 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 return;
             }
             
-            if (!config.ceilingThickness || config.ceilingThickness <= 0) {
-                console.error('❌ [Room Generation] Invalid ceilingThickness:', config.ceilingThickness);
-                setError('Ceiling thickness must be greater than 0.');
+            const roomThickness = ceilingThicknessForRoom(targetRoom);
+            if (!roomThickness || roomThickness <= 0) {
+                console.error('❌ [Room Generation] Invalid room ceiling thickness:', roomThickness);
+                setError('Set a ceiling thickness on this room before generating.');
                 setIsRegeneratingRoom(false);
                 return;
             }
@@ -2001,7 +1977,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 room_id: normalizedRoomId,
                 panel_width: parseInt(config.panelWidth, 10),
                 panel_length: config.panelLength === 'auto' ? 'auto' : parseFloat(config.customPanelLength),
-                ceiling_thickness: parseFloat(config.ceilingThickness),
+                ceiling_thickness: roomThickness,
                 custom_panel_length: config.panelLength === 'auto' ? null : parseFloat(config.customPanelLength),
                 orientation_strategy: config.orientationStrategy,
                 support_type: supportType,
@@ -2012,11 +1988,11 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                     aluSuspensionCustomDrawing,
                     customSupports: customSupports
                 },
-                // Per-room ceiling face finishes
-                inner_face_material: config.innerFaceMaterial || ceilingInnerFaceMaterial,
-                inner_face_thickness: config.innerFaceThickness || ceilingInnerFaceThickness,
-                outer_face_material: config.outerFaceMaterial || ceilingOuterFaceMaterial,
-                outer_face_thickness: config.outerFaceThickness || ceilingOuterFaceThickness
+                // Face finishes defined on the room
+                inner_face_material: ceilingFacesForRoom(targetRoom).innerFaceMaterial,
+                inner_face_thickness: ceilingFacesForRoom(targetRoom).innerFaceThickness,
+                outer_face_material: ceilingFacesForRoom(targetRoom).outerFaceMaterial,
+                outer_face_thickness: ceilingFacesForRoom(targetRoom).outerFaceThickness
             };
             
             // Ensure room_id is an integer (not string) for proper backend matching
@@ -2025,8 +2001,6 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 roomSpecificConfig.room_id = parseInt(roomSpecificConfig.room_id, 10);
             }
             
-            // Validate that room exists before attempting generation
-            const targetRoom = allRooms.find(r => r.id === normalizedRoomId);
             if (!targetRoom) {
                 console.error('❌ [Room Generation] Room not found:', normalizedRoomId);
                 setError(`Room with ID ${normalizedRoomId} not found. Please refresh and try again.`);
@@ -2049,7 +2023,6 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 // Fallback only. Rooms that already have a ceiling plan keep their own settings.
                 panel_width: panelWidth,
                 panel_length: panelLength === 'auto' ? 'auto' : customPanelLength,
-                ceiling_thickness: ceilingThickness,
                 custom_panel_length: customPanelLength,
                 support_type: supportType,
                 support_config: {
@@ -2133,7 +2106,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 if (updatedRoom && updatedRoom.ceiling_plan) {
                     setRoomEditConfig(prev => ({
                         ...config,
-                        ceilingThickness: updatedRoom.ceiling_plan.ceiling_thickness ?? prev.ceilingThickness,
+                        ceilingThickness: ceilingThicknessForRoom(updatedRoom),
                         panelWidth: updatedRoom.ceiling_plan.panel_width ?? prev.panelWidth,
                         panelLength: updatedRoom.ceiling_plan.panel_length ?? prev.panelLength,
                         customPanelLength: updatedRoom.ceiling_plan.custom_panel_length ?? prev.customPanelLength,
@@ -2184,7 +2157,6 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                 orientation_strategy: selectedOrientationStrategy,
                 panel_width: panelWidth,
                 panel_length: panelLength === 'auto' ? 'auto' : customPanelLength,
-                ceiling_thickness: ceilingThickness,
                 custom_panel_length: panelLength === 'auto' ? null : customPanelLength,
                 support_type: supportType,
                 support_config: {
@@ -2279,20 +2251,6 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
     
     const handleCustomPanelLengthChange = (newLength) => {
         setCustomPanelLength(newLength);
-        if (ceilingPlan) {
-            setPlanNeedsRegeneration(true);
-        }
-    };
-    
-    const handleCeilingThicknessChange = (rawValue) => {
-        // Allow clearing / partial typing; only commit numeric values.
-        if (rawValue === '' || rawValue == null) {
-            setCeilingThickness('');
-            return;
-        }
-        const newThickness = typeof rawValue === 'number' ? rawValue : parseInt(rawValue, 10);
-        if (Number.isNaN(newThickness)) return;
-        setCeilingThickness(newThickness);
         if (ceilingPlan) {
             setPlanNeedsRegeneration(true);
         }
@@ -2572,7 +2530,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
 
             <fieldset disabled={!canEdit} className="control-panel px-3 sm:px-4 py-2 shrink-0 border-0 m-0 min-w-0">
                 {/* Main Controls Row */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 mb-2 control-grid min-w-0">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 mb-2 control-grid min-w-0">
                     {/* Strategy Selection */}
                     <div className="control-card">
                         <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
@@ -2640,97 +2598,6 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                     placeholder="6000"
                                 />
                                 <span className="text-[10px] text-gray-500 shrink-0">mm</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Ceiling Configuration */}
-                    <div className="control-card">
-                        <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                            <svg className="w-3.5 h-3.5 inline mr-1.5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                            </svg>
-                            Ceiling Settings
-                        </label>
-                        <div className="space-y-1.5">
-                            <div className="flex items-center gap-2">
-                                <label className="text-[11px] font-medium text-gray-600 dark:text-gray-400 min-w-[3.5rem]">Thickness:</label>
-                                <input
-                                    type="number"
-                                    min="50"
-                                    max="500"
-                                    step="10"
-                                    value={ceilingThickness === '' || ceilingThickness == null ? '' : ceilingThickness}
-                                    onChange={(e) => handleCeilingThicknessChange(e.target.value)}
-                                    className="w-16 min-w-0"
-                                    placeholder="150"
-                                />
-                                <span className="text-[10px] text-gray-500 shrink-0">mm</span>
-                            </div>
-                            {/* Ceiling face finishes (global defaults for generated panels) */}
-                            <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-gray-100 dark:border-gray-700 mt-1.5">
-                                <div>
-                                    <div className="text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">Inner Face</div>
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-1.5">
-                                            <label className="text-[10px] text-gray-600 dark:text-gray-400 min-w-[3rem] shrink-0">Material:</label>
-                                            <select
-                                                value={ceilingInnerFaceMaterial}
-                                                onChange={(e) => setCeilingInnerFaceMaterial(e.target.value)}
-                                                className="flex-1 text-xs"
-                                            >
-                                                <option value="PPGI">PPGI</option>
-                                                <option value="S/Steel">S/Steel</option>
-                                                <option value="Aluminium">Aluminium</option>
-                                                <option value="PVC">PVC</option>
-                                            </select>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                            <label className="text-[10px] text-gray-600 dark:text-gray-400 min-w-[3rem] shrink-0">Sheet thk:</label>
-                                            <input
-                                                type="number"
-                                                min="0.3"
-                                                max="2"
-                                                step="0.1"
-                                                value={ceilingInnerFaceThickness}
-                                                onChange={(e) => setCeilingInnerFaceThickness(parseFloat(e.target.value) || 0.5)}
-                                                className="w-12 min-w-0 text-xs"
-                                            />
-                                            <span className="text-[10px] text-gray-500 shrink-0">mm</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">Outer Face</div>
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-1.5">
-                                            <label className="text-[10px] text-gray-600 dark:text-gray-400 min-w-[3rem] shrink-0">Material:</label>
-                                            <select
-                                                value={ceilingOuterFaceMaterial}
-                                                onChange={(e) => setCeilingOuterFaceMaterial(e.target.value)}
-                                                className="flex-1 text-xs"
-                                            >
-                                                <option value="PPGI">PPGI</option>
-                                                <option value="S/Steel">S/Steel</option>
-                                                <option value="Aluminium">Aluminium</option>
-                                                <option value="PVC">PVC</option>
-                                            </select>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                            <label className="text-[10px] text-gray-600 dark:text-gray-400 min-w-[3rem] shrink-0">Sheet thk:</label>
-                                            <input
-                                                type="number"
-                                                min="0.3"
-                                                max="2"
-                                                step="0.1"
-                                                value={ceilingOuterFaceThickness}
-                                                onChange={(e) => setCeilingOuterFaceThickness(parseFloat(e.target.value) || 0.5)}
-                                                className="w-12 min-w-0 text-xs"
-                                            />
-                                            <span className="text-[10px] text-gray-500 shrink-0">mm</span>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -2893,7 +2760,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                     <p>
                                         <span className="font-medium">Shared top elevation:</span> {selectedMergeHeight ? `${selectedMergeHeight} mm` : mergeSelection.length === 0 ? '—' : 'Mismatch'}
                                     </p>
-                                    <p><span className="font-medium">Ceiling thickness:</span> {ceilingThickness} mm</p>
+                                    <p><span className="font-medium">Ceiling thickness:</span> {selectedMergeRooms.length === 0 ? '—' : (new Set(selectedMergeRooms.map(room => Math.round(ceilingThicknessForRoom(room)))).size === 1 ? `${ceilingThicknessForRoom(selectedMergeRooms[0])} mm` : 'Mixed — set the same thickness on each room')}</p>
                                     <p><span className="font-medium">Orientation:</span> {selectedOrientationStrategy}</p>
                                     <p><span className="font-medium">Panel width:</span> {panelWidth} mm</p>
                                 </div>
@@ -2993,7 +2860,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                             ceilingPanels={ceilingPanels}
                             projectData={projectData}
                             projectWastePercentage={projectWastePercentage}
-                            ceilingThickness={ceilingThickness}
+                            ceilingThickness={DEFAULT_CEILING_THICKNESS_MM}
                             ceilingPanelsMap={ceilingPanelsMap}
                             zones={filteredZones}
                             orientationAnalysis={orientationAnalysis}
@@ -3053,7 +2920,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                             <div>Panels: {ceilingPanels.length}</div>
                             <div>Panel Width: {panelWidth}mm</div>
                             <div>Panel Length: {panelLength === 'auto' ? 'Auto' : `${customPanelLength}mm`}</div>
-                                <div>Ceiling Thickness: {ceilingThickness}mm</div>
+                                <div>Ceiling Thickness: per room</div>
                             <div>Support Type: {supportType}</div>
                             {supportType === 'nylon' && (
                                 <div>Nylon Options: Accessories: {nylonHangerOptions.includeAccessories ? 'Yes' : 'No'}, Cable: {nylonHangerOptions.includeCable ? 'Yes' : 'No'}</div>
@@ -3355,14 +3222,14 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                                                                     )}
                                                                                 </div>
                                                                                 <p className="text-xs text-gray-600 mt-1.5">
-                                                                                    Vertical depth = ceiling thickness ({ceilingThickness}mm)
+                                                                                    Vertical depth = ceiling thickness ({ceilingThicknessForRoom(selectedRoom)}mm)
                                                                                 </p>
                                                                             </div>
                                                                         )}
                                                                         
                                                                         {config.jointType === 'AA11' && (
                                                                             <div className="text-xs text-blue-700 bg-blue-50 border border-blue-200 p-2.5 rounded-md">
-                                                                                <strong>Auto-adjustment:</strong> Wall height will be set to room height - ceiling thickness ({ceilingThickness}mm)
+                                                                                <strong>Auto-adjustment:</strong> Wall height will be set to room height - ceiling thickness ({ceilingThicknessForRoom(selectedRoom)}mm)
                                                                             </div>
                                                                         )}
                                                                         
@@ -3520,7 +3387,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                                     <div className="flex justify-between">
                                                         <span className="text-gray-600">Ceiling Thickness:</span>
                                                         <span className="font-medium text-blue-600">
-                                                                        {selectedRoom?.ceiling_plan?.ceiling_thickness || ceilingThickness} mm
+                                                                        {ceilingThicknessForRoom(selectedRoom)} mm
                                                         </span>
                                                     </div>
                                                     <div className="flex justify-between">
@@ -3542,24 +3409,13 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                                     <div className="bg-white border border-gray-200 rounded-lg p-4">
                                                         <h4 className="text-sm font-semibold text-gray-700 mb-3">Edit Ceiling Settings</h4>
                                                         <div className="space-y-3 text-sm">
-                                                <div className="flex items-center justify-between">
+                                                <div className="flex items-center justify-between gap-3">
                                                                 <label className="text-gray-600">Ceiling Thickness:</label>
-                                                                <div className="flex items-center gap-2">
-                                                    <input
-                                                        type="number"
-                                                        min="50"
-                                                        max="500"
-                                                        step="10"
-                                                        value={roomEditConfig.ceilingThickness}
-                                                                        onChange={(e) => setRoomEditConfig(prev => ({
-                                                                            ...prev,
-                                                                            ceilingThickness: parseInt(e.target.value)
-                                                                        }))}
-                                                                        className="w-24 px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500"
-                                                    />
-                                                    <span className="text-xs text-gray-500">mm</span>
-                                                </div>
+                                                                <span className="font-medium text-gray-800">{ceilingThicknessForRoom(selectedRoom)} mm</span>
                                                             </div>
+                                                            <p className="text-xs text-gray-500 -mt-1">
+                                                                Set this on the room. Generate uses each room&apos;s own thickness.
+                                                            </p>
                                                 <div className="flex items-center justify-between">
                                                                 <label className="text-gray-600">Panel Width:</label>
                                                                 <div className="flex items-center gap-2">
@@ -3628,149 +3484,32 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                         </div>
                                     </div>
                                 )}
-                                                {/* Per-room ceiling face finishes */}
-                                                <div className="mt-3 grid grid-cols-2 gap-3">
-                                                    <div>
-                                                        <div className="text-xs font-semibold text-gray-600 mb-1">Inner Face</div>
-                                                        <div className="space-y-1">
-                                                            <div className="flex items-center gap-2">
-                                                                <label className="text-xs text-gray-600 min-w-[70px]">Material:</label>
-                                                                <select
-                                                                    value={roomEditConfig.innerFaceMaterial}
-                                                                    onChange={(e) => {
-                                                                        const value = e.target.value;
-                                                                        setRoomEditConfig(prev => {
-                                                                            const next = {
-                                                                                ...prev,
-                                                                                innerFaceMaterial: value
-                                                                            };
-                                                                            const key = normalizeRoomKey(selectedRoomId);
-                                                                            if (key) {
-                                                                                setRoomConfigsByRoomId(map => ({
-                                                                                    ...map,
-                                                                                    [key]: next
-                                                                                }));
-                                                                            }
-                                                                            return next;
-                                                                        });
-                                                                    }}
-                                                                    className="flex-1 px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500"
-                                                                >
-                                                                    <option value="PPGI">PPGI</option>
-                                                                    <option value="S/Steel">S/Steel</option>
-                                                                    <option value="Aluminium">Aluminium</option>
-                                                                    <option value="PVC">PVC</option>
-                                                                </select>
-                                                            </div>
-                                                            <div className="flex items-center gap-2">
-                                                                <label className="text-xs text-gray-600 min-w-[70px]">Sheet thk:</label>
-                                                                <input
-                                                                    type="number"
-                                                                    min="0.3"
-                                                                    max="2"
-                                                                    step="0.1"
-                                                                    value={roomEditConfig.innerFaceThickness}
-                                                                    onChange={(e) => {
-                                                                        const num = parseFloat(e.target.value) || 0.5;
-                                                                        setRoomEditConfig(prev => {
-                                                                            const next = {
-                                                                                ...prev,
-                                                                                innerFaceThickness: num
-                                                                            };
-                                                                            const key = normalizeRoomKey(selectedRoomId);
-                                                                            if (key) {
-                                                                                setRoomConfigsByRoomId(map => ({
-                                                                                    ...map,
-                                                                                    [key]: next
-                                                                                }));
-                                                                            }
-                                                                            return next;
-                                                                        });
-                                                                    }}
-                                                                    className="w-20 px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500"
-                                                                />
-                                                                <span className="text-[10px] text-gray-500">mm</span>
-                                                            </div>
-                                                        </div>
+                                                <div className="mt-3 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 space-y-1">
+                                                    <div className="flex justify-between gap-3">
+                                                        <span>Inner face</span>
+                                                        <span className="font-medium text-gray-800">
+                                                            {ceilingFacesForRoom(selectedRoom).innerFaceMaterial} · {ceilingFacesForRoom(selectedRoom).innerFaceThickness} mm
+                                                        </span>
                                                     </div>
-                                                    <div>
-                                                        <div className="text-xs font-semibold text-gray-600 mb-1">Outer Face</div>
-                                                        <div className="space-y-1">
-                                                            <div className="flex items-center gap-2">
-                                                                <label className="text-xs text-gray-600 min-w-[70px]">Material:</label>
-                                                                <select
-                                                                    value={roomEditConfig.outerFaceMaterial}
-                                                                    onChange={(e) => {
-                                                                        const value = e.target.value;
-                                                                        setRoomEditConfig(prev => {
-                                                                            const next = {
-                                                                                ...prev,
-                                                                                outerFaceMaterial: value
-                                                                            };
-                                                                            const key = normalizeRoomKey(selectedRoomId);
-                                                                            if (key) {
-                                                                                setRoomConfigsByRoomId(map => ({
-                                                                                    ...map,
-                                                                                    [key]: next
-                                                                                }));
-                                                                            }
-                                                                            return next;
-                                                                        });
-                                                                    }}
-                                                                    className="flex-1 px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500"
-                                                                >
-                                                                    <option value="PPGI">PPGI</option>
-                                                                    <option value="S/Steel">S/Steel</option>
-                                                                    <option value="Aluminium">Aluminium</option>
-                                                                    <option value="PVC">PVC</option>
-                                                                </select>
-                                                            </div>
-                                                            <div className="flex items-center gap-2">
-                                                                <label className="text-xs text-gray-600 min-w-[70px]">Sheet thk:</label>
-                                                                <input
-                                                                    type="number"
-                                                                    min="0.3"
-                                                                    max="2"
-                                                                    step="0.1"
-                                                                    value={roomEditConfig.outerFaceThickness}
-                                                                    onChange={(e) => {
-                                                                        const num = parseFloat(e.target.value) || 0.5;
-                                                                        setRoomEditConfig(prev => {
-                                                                            const next = {
-                                                                                ...prev,
-                                                                                outerFaceThickness: num
-                                                                            };
-                                                                            const key = normalizeRoomKey(selectedRoomId);
-                                                                            if (key) {
-                                                                                setRoomConfigsByRoomId(map => ({
-                                                                                    ...map,
-                                                                                    [key]: next
-                                                                                }));
-                                                                            }
-                                                                            return next;
-                                                                        });
-                                                                    }}
-                                                                    className="w-20 px-2 py-1 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-blue-500"
-                                                                />
-                                                                <span className="text-[10px] text-gray-500">mm</span>
-                                                            </div>
-                                                        </div>
+                                                    <div className="flex justify-between gap-3">
+                                                        <span>Outer face</span>
+                                                        <span className="font-medium text-gray-800">
+                                                            {ceilingFacesForRoom(selectedRoom).outerFaceMaterial} · {ceilingFacesForRoom(selectedRoom).outerFaceThickness} mm
+                                                        </span>
                                                     </div>
+                                                    <p>Set on the room, with the ceiling thickness.</p>
                                                 </div>
                                         </div>
                                                         <div className="mt-4 flex items-center justify-between">
                                             <button
                                             onClick={() => {
                                                 const resetConfig = {
-                                                    ceilingThickness: ceilingThickness,
+                                                    ceilingThickness: ceilingThicknessForRoom(selectedRoom),
                                                     panelWidth: panelWidth,
                                                     panelLength: panelLength,
                                                     customPanelLength: customPanelLength,
                                                     orientationStrategy: selectedOrientationStrategy,
-                                                    innerFaceMaterial: ceilingInnerFaceMaterial,
-                                                    innerFaceThickness: ceilingInnerFaceThickness,
-                                                    outerFaceMaterial: ceilingOuterFaceMaterial,
-                                                    outerFaceThickness: ceilingOuterFaceThickness
+                                                    ...ceilingFacesForRoom(selectedRoom)
                                                 };
                                                 setRoomEditConfig(resetConfig);
                                                 const key = normalizeRoomKey(selectedRoomId);
@@ -3893,7 +3632,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                                                                 <td className="px-3 py-2 border">{panel.panel_id || panel.id || '—'}</td>
                                                                                 <td className="px-3 py-2 border">{panel.width}</td>
                                                                                 <td className="px-3 py-2 border">{panel.length}</td>
-                                                                                <td className="px-3 py-2 border">{panel.thickness || ceilingThickness}</td>
+                                                                                <td className="px-3 py-2 border">{panel.thickness || DEFAULT_CEILING_THICKNESS_MM}</td>
                                                                                 <td className="px-3 py-2 border">
                                                                                     {panel.is_cut_panel || panel.is_cut ? 'Cut' : 'Full'}
                                                                                 </td>
@@ -3958,7 +3697,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                                                     <div className="flex justify-between">
                                                                         <span className="text-gray-600">Ceiling Thickness:</span>
                                                                         <span className="font-medium text-blue-600">
-                                                                            {activeZone?.ceiling_thickness ?? ceilingThickness} mm
+                                                                            {activeZone?.ceiling_thickness ?? DEFAULT_CEILING_THICKNESS_MM} mm
                                                                         </span>
                                                                     </div>
                                                                     <div className="flex justify-between">
@@ -4077,7 +3816,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                                                 <div className="flex gap-2">
                                                                     <button
                                                                         onClick={() => setZoneEditConfig({
-                                                                            ceilingThickness,
+                                                                            ceilingThickness: activeZone?.ceiling_thickness ?? DEFAULT_CEILING_THICKNESS_MM,
                                                                             panelWidth,
                                                                             panelLength,
                                                                             customPanelLength,
@@ -4186,7 +3925,7 @@ const CeilingManager = ({ projectId, canEdit = true, onClose, onCeilingPlanGener
                                                                                     </td>
                                                                                     <td className="px-3 py-2 border">{panel.width}</td>
                                                                                     <td className="px-3 py-2 border">{panel.length}</td>
-                                                                                    <td className="px-3 py-2 border">{panel.thickness || ceilingThickness}</td>
+                                                                                    <td className="px-3 py-2 border">{panel.thickness || DEFAULT_CEILING_THICKNESS_MM}</td>
                                                                                     <td className="px-3 py-2 border">
                                                                                         {panel.is_cut_panel || panel.is_cut ? 'Cut' : 'Full'}
                                                                                     </td>

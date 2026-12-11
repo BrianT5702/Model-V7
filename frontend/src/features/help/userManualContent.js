@@ -284,6 +284,7 @@ export const MANUAL_SECTIONS = [
                 ['Share', 'View-only or editable link.'],
                 ['Comments', 'Review salesman feedback.'],
                 ['Plan notes', 'Text boxes on the Wall plan.'],
+                ['X mark', 'A square with an X, placed on the Wall plan.'],
                 ['Level', 'Active storey.'],
                 ['Manage', 'Add, edit, or delete a level.'],
             ] },
@@ -422,7 +423,7 @@ export const MANUAL_SECTIONS = [
                 'Click wall corners in order around the room.',
                 'Right-click undoes the last point. **Esc** cancels.',
                 'Click the first point again to close. The **Create Room** form opens.',
-                'Enter name, temperature, height, floor type, and optional notes.',
+                'Enter name, temperature, height, floor type, ceiling thickness and faces, and optional notes.',
                 'Click **Create room**.',
             ] },
             { type: 'h3', text: 'Room form' },
@@ -432,6 +433,8 @@ export const MANUAL_SECTIONS = [
                 ['Variable wall heights', 'For sloped roofs. Room height will not rewrite wall heights'],
                 ['Base elevation (mm)', 'Floor height vs the storey datum'],
                 ['Floor Type', 'Slab, Panel, or None. Only Panel rooms generate on the Floor tab'],
+                ['Ceiling thickness (mm)', 'Stored on the room. Generate Ceiling uses this value for that room'],
+                ['Ceiling faces', 'Inner and outer material (PPGI, S/Steel, Aluminium, PVC) and sheet thickness'],
             ] },
             { type: 'h3', text: 'Room labels' },
             { type: 'p', text: 'Click a label to select it. Double-click to edit the name, height, or description. Drag to move it (not during Define Room).' },
@@ -495,7 +498,7 @@ export const MANUAL_SECTIONS = [
         id: 'notes',
         group: 'rooms',
         title: 'Notes, comments, versions, and sharing',
-        keywords: 'plan notes arrow delete feedback comments select walls share versions restore original snapshot compare view only editable copy link',
+        keywords: 'plan notes x mark square arrow delete feedback comments select walls share versions restore original snapshot compare view only editable copy link',
         blocks: [
             { type: 'h3', roles: ['admin', 'drafter'], text: 'Plan notes' },
             { type: 'steps', roles: ['admin', 'drafter'], items: [
@@ -504,6 +507,13 @@ export const MANUAL_SECTIONS = [
                 'Double-click (or press Enter) and type. Enter or click away saves. Esc cancels.',
                 'Drag to move. Use the resize handle. **Arrow** adds a leader to a point on the plan.',
                 'Delete or Backspace removes the selected note. **Done** leaves note mode.',
+            ] },
+            { type: 'h3', roles: ['admin', 'drafter'], text: 'X mark' },
+            { type: 'steps', roles: ['admin', 'drafter'], items: [
+                'On the Wall plan, click **X mark**.',
+                'Click the plan to drop a square with an X in the middle. Drag while placing to set a larger square.',
+                'Drag the mark to move it. Use the corner handle to resize. It stays square.',
+                'Delete or Backspace removes the selected mark.',
             ] },
             { type: 'h3', roles: ['admin', 'drafter'], text: 'Comments' },
             { type: 'steps', roles: ['admin', 'drafter'], items: [

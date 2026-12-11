@@ -3940,6 +3940,7 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
       position_y: placement.position_y,
       box_width_mm: placement.box_width_mm ?? null,
       box_height_mm: placement.box_height_mm ?? null,
+      kind: placement.kind === 'xmark' ? 'xmark' : 'note',
       text: '',
       arrow_target_x: null,
       arrow_target_y: null,
@@ -3952,6 +3953,7 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
       storey: activeStoreyId,
       position_x: placement.position_x,
       position_y: placement.position_y,
+      kind: placement.kind === 'xmark' ? 'xmark' : 'note',
       text: '',
     };
     const fullPayload = {

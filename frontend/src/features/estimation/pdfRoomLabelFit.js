@@ -6,7 +6,6 @@
 
 export function computePdfRoomLabelMetrics(room, scalePdfMmPerModelMm) {
     const BASE_FONT_SIZE = 8;
-    const BASE_MAX_WIDTH = 120;
     const PX_PER_PDF_MM = 96 / 25.4;
     const points = Array.isArray(room?.room_points) ? room.room_points : [];
     let roomModelW = 0;
@@ -19,10 +18,12 @@ export function computePdfRoomLabelMetrics(room, scalePdfMmPerModelMm) {
     }
     const equivScaleFactor = Math.max(scalePdfMmPerModelMm * PX_PER_PDF_MM, 1e-9);
     const roomScreenWidth = roomModelW * equivScaleFactor;
-    const roomFitRatio =
-        roomModelW > 0
-            ? Math.min(1, Math.max(0.22, roomScreenWidth / BASE_MAX_WIDTH))
-            : 0.5;
+    const roomScreenHeight = roomModelH * equivScaleFactor;
+    const textWidthAtFull = 16 * BASE_FONT_SIZE * 0.56;
+    const textHeightAtFull = 2 * BASE_FONT_SIZE * 1.25 + 8;
+    const widthFit = roomScreenWidth > 0 ? (roomScreenWidth * 0.86) / textWidthAtFull : 0.5;
+    const heightFit = roomScreenHeight > 0 ? (roomScreenHeight * 0.58) / textHeightAtFull : 0.5;
+    const roomFitRatio = Math.min(1, Math.max(0.18, Math.min(widthFit, heightFit)));
     const labelScale = roomFitRatio;
     const fontPt = Math.max(BASE_FONT_SIZE * labelScale, 2.4);
     const roomPdfW = roomModelW * scalePdfMmPerModelMm;

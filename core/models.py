@@ -338,6 +338,15 @@ class PlanAnnotation(models.Model):
         blank=True,
     )
     text = models.TextField(blank=True, default='')
+    kind = models.CharField(
+        max_length=16,
+        choices=(
+            ('note', 'Note'),
+            ('xmark', 'X mark'),
+        ),
+        default='note',
+        help_text='note is a text box; xmark is a square with an X.',
+    )
     position_x = models.FloatField(help_text='Text box anchor X in model mm')
     position_y = models.FloatField(help_text='Text box anchor Y in model mm')
     box_width_mm = models.FloatField(
@@ -552,6 +561,30 @@ class Room(models.Model):
     exclude_from_ceiling = models.BooleanField(
         default=False,
         help_text="If True, skip ceiling plan generation for this room (e.g. open void, double-height space)."
+    )
+    ceiling_thickness = models.FloatField(
+        default=150,
+        help_text="Ceiling panel thickness in mm. Used for this room when a ceiling plan is generated."
+    )
+    inner_face_material = models.CharField(
+        max_length=20,
+        choices=FACE_MATERIALS,
+        default='PPGI',
+        help_text="Ceiling inner face material used when this room's ceiling is generated."
+    )
+    inner_face_thickness = models.FloatField(
+        default=DEFAULT_FACE_THICKNESS,
+        help_text="Ceiling inner face sheet thickness in mm."
+    )
+    outer_face_material = models.CharField(
+        max_length=20,
+        choices=FACE_MATERIALS,
+        default='PPGI',
+        help_text="Ceiling outer face material used when this room's ceiling is generated."
+    )
+    outer_face_thickness = models.FloatField(
+        default=DEFAULT_FACE_THICKNESS,
+        help_text="Ceiling outer face sheet thickness in mm."
     )
     remarks = models.TextField(blank=True, null=True)
     

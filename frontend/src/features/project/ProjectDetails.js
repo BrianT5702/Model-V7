@@ -27,6 +27,7 @@ import WarehouseManager from '../warehouse/WarehouseManager';
 import InstallationTimeEstimator from '../estimation/InstallationTimeEstimator';
 import ProjectCommentsPanel from './ProjectCommentsPanel';
 import { buildRoomLabelLines } from '../room/roomLabelUtils';
+import { drawPlanXMarks } from '../canvas/drawPlanAnnotations';
 import api from '../../api/api';
 import ModalOverlay from '../../components/ModalOverlay';
 import {
@@ -131,6 +132,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
     const [unreadCommentCount, setUnreadCommentCount] = useState(0);
     const [planAnnotateMode, setPlanAnnotateMode] = useState(false);
     const [planNoteAddMode, setPlanNoteAddMode] = useState(false);
+    const [planSymbolKind, setPlanSymbolKind] = useState('note');
     const [selectedPlanAnnotationId, setSelectedPlanAnnotationId] = useState(null);
     const [planAnnotationArrowPlacementId, setPlanAnnotationArrowPlacementId] = useState(null);
     const [levelActionsMenuOpen, setLevelActionsMenuOpen] = useState(false);
@@ -398,6 +400,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
         } else {
             setPlanAnnotationArrowPlacementId(null);
             setPlanNoteAddMode(false);
+            setPlanSymbolKind('note');
         }
     }, [planAnnotateMode, projectDetails]);
 
@@ -707,7 +710,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
     });
     
     // Capture canvas images when switching tabs
-    const { currentView, filteredRooms, updateCanvasImage, storeys } = projectDetails;
+    const { currentView, filteredRooms, updateCanvasImage, storeys, filteredPlanAnnotations } = projectDetails;
     useEffect(() => {
         // Helper function to remove grid lines from canvas
         const removeGridFromCanvas = (sourceCanvas) => {
@@ -1086,6 +1089,26 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                     } else {
                         console.log(`⚠️ Skipping room labels: planType=${planType}, hasRooms=${!!(filteredRooms && filteredRooms.length > 0)}`);
                     }
+
+                    if (planType === 'wall') {
+                        const marks = (filteredPlanAnnotations || []).filter((item) => item?.kind === 'xmark');
+                        if (marks.length > 0) {
+                            const scaleFactor = parseFloat(canvas.getAttribute('data-scale-factor') || '1');
+                            const offsetX = parseFloat(canvas.getAttribute('data-offset-x') || '0');
+                            const offsetY = parseFloat(canvas.getAttribute('data-offset-y') || '0');
+                            if (!Number.isNaN(scaleFactor) && !Number.isNaN(offsetX) && !Number.isNaN(offsetY)) {
+                                const markedCanvas = document.createElement('canvas');
+                                markedCanvas.width = cleanCanvas.width;
+                                markedCanvas.height = cleanCanvas.height;
+                                const markedCtx = markedCanvas.getContext('2d');
+                                markedCtx.drawImage(cleanCanvas, 0, 0);
+                                const dpr = canvas.clientWidth > 0 ? canvas.width / canvas.clientWidth : 1;
+                                markedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                                drawPlanXMarks(markedCtx, marks, scaleFactor, offsetX, offsetY, '#111827');
+                                cleanCanvas = markedCanvas;
+                            }
+                        }
+                    }
                     
                     const imageData = cleanCanvas.toDataURL('image/png', 0.9);
                     console.log(`📸 Captured ${planType} plan image (without grid${planType === 'wall' ? ', with room labels' : ''})`);
@@ -1106,7 +1129,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
             }, 250);
             return () => clearTimeout(timerId);
         }
-    }, [currentView, filteredRooms, updateCanvasImage, storeys]);
+    }, [currentView, filteredRooms, filteredPlanAnnotations, updateCanvasImage, storeys]);
 
     // Memoize the room close handler – closing the tab/panel with "x" wipes all selection
     const handleRoomClose = useCallback(() => {
@@ -1888,6 +1911,35 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                 >
                                     <FaStickyNote className="mr-1.5 text-xs" />
                                     Plan notes
+                                </button>
+                            )}
+                            {canEdit && projectDetails.currentView === 'wall-plan' && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const placingXMark = planAnnotateMode && planNoteAddMode && planSymbolKind === 'xmark';
+                                        if (placingXMark) {
+                                            setPlanNoteAddMode(false);
+                                            return;
+                                        }
+                                        if (!planAnnotateMode) {
+                                            handleTogglePlanAnnotateMode(true);
+                                        }
+                                        setPlanSymbolKind('xmark');
+                                        setPlanNoteAddMode(true);
+                                    }}
+                                    className={`flex items-center px-2.5 py-1.5 rounded-md text-sm font-medium transition-all duration-200 ${
+                                        planAnnotateMode && planNoteAddMode && planSymbolKind === 'xmark'
+                                            ? 'bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-900/40 dark:text-amber-100 dark:border-amber-600'
+                                            : 'btn-secondary'
+                                    }`}
+                                    title="Place a square with an X on the wall plan"
+                                >
+                                    <svg viewBox="0 0 16 16" className="mr-1.5 h-3.5 w-3.5" aria-hidden="true">
+                                        <rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                                        <path d="M3 3 L13 13 M13 3 L3 13" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                                    </svg>
+                                    X mark
                                 </button>
                             )}
                             {projectDetails.currentView === 'wall-plan' && (
@@ -3133,23 +3185,52 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                     <div className="plan-annotate-banner border-b border-blue-700/30 dark:border-blue-500/30 shadow-sm">
                                         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-blue-600 text-white text-sm">
                                             <span>
-                                                {planNoteAddMode
-                                                    ? 'Click for a default text box · Drag to draw a custom size'
-                                                    : 'Select a note to edit, move, or resize · Click Add to place a new note'}
+                                                {planNoteAddMode && planSymbolKind === 'xmark'
+                                                    ? 'Click to place a square with an X · Drag to set the size'
+                                                    : planNoteAddMode
+                                                        ? 'Click for a default text box · Drag to draw a custom size'
+                                                        : 'Select a note or X mark to move or resize · Click Add to place one'}
                                             </span>
                                             <div className="flex flex-wrap items-center gap-2 shrink-0">
                                                 {canEdit && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => setPlanNoteAddMode((active) => !active)}
+                                                        onClick={() => {
+                                                            if (planNoteAddMode && planSymbolKind === 'note') {
+                                                                setPlanNoteAddMode(false);
+                                                                return;
+                                                            }
+                                                            setPlanSymbolKind('note');
+                                                            setPlanNoteAddMode(true);
+                                                        }}
                                                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium ${
-                                                            planNoteAddMode
+                                                            planNoteAddMode && planSymbolKind === 'note'
                                                                 ? 'bg-amber-300 text-amber-950 hover:bg-amber-200'
                                                                 : 'bg-white/20 hover:bg-white/30'
                                                         }`}
                                                     >
                                                         <FaPlus className="w-3 h-3" />
-                                                        {planNoteAddMode ? 'Adding…' : 'Add note'}
+                                                        {planNoteAddMode && planSymbolKind === 'note' ? 'Adding…' : 'Add note'}
+                                                    </button>
+                                                )}
+                                                {canEdit && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            if (planNoteAddMode && planSymbolKind === 'xmark') {
+                                                                setPlanNoteAddMode(false);
+                                                                return;
+                                                            }
+                                                            setPlanSymbolKind('xmark');
+                                                            setPlanNoteAddMode(true);
+                                                        }}
+                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium ${
+                                                            planNoteAddMode && planSymbolKind === 'xmark'
+                                                                ? 'bg-amber-300 text-amber-950 hover:bg-amber-200'
+                                                                : 'bg-white/20 hover:bg-white/30'
+                                                        }`}
+                                                    >
+                                                        X mark
                                                     </button>
                                                 )}
                                                 <button
@@ -3164,10 +3245,12 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                         {projectDetails.filteredPlanAnnotations.length > 0 && (
                                             <div className="flex flex-wrap items-center gap-2 px-4 py-2 bg-blue-50 dark:bg-blue-950/50 text-sm">
                                                 <span className="text-blue-900/70 dark:text-blue-200/70 text-xs font-medium shrink-0">
-                                                    Notes ({projectDetails.filteredPlanAnnotations.length}):
+                                                    On plan ({projectDetails.filteredPlanAnnotations.length}):
                                                 </span>
                                                 {projectDetails.filteredPlanAnnotations.map((annotation) => {
-                                                    const label = (annotation.text || '').trim() || 'Untitled note';
+                                                    const label = annotation.kind === 'xmark'
+                                                        ? 'X mark'
+                                                        : ((annotation.text || '').trim() || 'Untitled note');
                                                     const isActive = selectedPlanAnnotationId === annotation.id;
                                                     return (
                                                         <button
@@ -3288,6 +3371,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                             canAnnotate={canEdit}
                                             planAnnotateMode={planAnnotateMode}
                                             planNoteAddMode={planNoteAddMode}
+                                            planSymbolKind={planSymbolKind}
                                             onPlanNoteAddModeChange={setPlanNoteAddMode}
                                             planAnnotations={projectDetails.filteredPlanAnnotations}
                                             selectedPlanAnnotationId={selectedPlanAnnotationId}

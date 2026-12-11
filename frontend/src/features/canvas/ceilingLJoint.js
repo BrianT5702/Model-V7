@@ -53,9 +53,9 @@ export function ceilingThicknessMmForWall(wall, rooms) {
       ? room.walls.map((entry) => String(typeof entry === 'object' ? entry.id : entry))
       : [];
     if (!ids.includes(String(wall?.id))) return;
-    const raw = room.ceiling_plan?.ceiling_thickness
-      ?? room.zone_ceiling_plan?.ceiling_thickness
-      ?? room.ceiling_thickness;
+    const raw = room.ceiling_thickness
+      ?? room.ceiling_plan?.ceiling_thickness
+      ?? room.zone_ceiling_plan?.ceiling_thickness;
     const thickness = Number(raw);
     if (Number.isFinite(thickness) && thickness > 0) {
       best = best == null ? thickness : Math.max(best, thickness);

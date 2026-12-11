@@ -169,11 +169,11 @@ function rangesOverlapMm(a, b, project) {
   return Math.min(ra.top, rb.top) > Math.max(ra.bottom, rb.bottom) + 0.5;
 }
 
-/** Gap-fill sits on the lower wall, so the two ranges meet at one height. */
-function rangesTouchMm(a, b, project) {
-  const ra = getWallVerticalRangeMm(a, project);
-  const rb = getWallVerticalRangeMm(b, project);
-  return Math.abs(ra.top - rb.bottom) <= 2 || Math.abs(rb.top - ra.bottom) <= 2;
+/** This wall's bottom sits on the other wall's top (a drop strip on the wall below). */
+function wallSitsOn(upper, lower, project) {
+  const a = getWallVerticalRangeMm(upper, project);
+  const b = getWallVerticalRangeMm(lower, project);
+  return Math.abs(a.bottom - b.top) <= 2 && a.top > a.bottom + 0.5;
 }
 
 function wallsShareAxis(a, b) {
@@ -202,14 +202,14 @@ function endpointsTouch(a, b, tol = 120) {
 function withColinearHeightStandIns(joints, walls, project) {
   if (!joints?.length || !walls?.length) return joints || [];
   const byId = new Map(walls.map((w) => [String(w.id), w]));
-  const seen = new Set(joints.map((j) => `45_cut|${j.wall_1}|${j.wall_2}`));
+  const seen = new Set(joints.map((j) => `${j.joining_method}|${j.wall_1}|${j.wall_2}`));
   joints.forEach((j) => {
-    if (j.joining_method !== '45_cut') return;
-    seen.add(`45_cut|${j.wall_2}|${j.wall_1}`);
+    if (j.joining_method !== '45_cut' && j.joining_method !== 'butt_in') return;
+    seen.add(`${j.joining_method}|${j.wall_2}|${j.wall_1}`);
   });
   const extra = [];
   joints.forEach((j) => {
-    if (j.joining_method !== '45_cut') return;
+    if (j.joining_method !== '45_cut' && j.joining_method !== 'butt_in') return;
     const a = byId.get(String(j.wall_1));
     const b = byId.get(String(j.wall_2));
     if (!a || !b || rangesOverlapMm(a, b, project)) return;
@@ -218,8 +218,8 @@ function withColinearHeightStandIns(joints, walls, project) {
         if (String(stand.id) === String(keep.id) || String(stand.id) === String(partner.id)) return;
         if (!wallsShareAxis(stand, partner) || !endpointsTouch(stand, partner)) return;
         if (!rangesOverlapMm(keep, stand, project)) return;
-        const key = `45_cut|${keep.id}|${stand.id}`;
-        const reverse = `45_cut|${stand.id}|${keep.id}`;
+        const key = `${j.joining_method}|${keep.id}|${stand.id}`;
+        const reverse = `${j.joining_method}|${stand.id}|${keep.id}`;
         if (seen.has(key) || seen.has(reverse)) return;
         seen.add(key);
         extra.push({
@@ -240,6 +240,11 @@ function getJointOverlapLocalYBand(thisWall, joiningWall, scale, project, thisBa
   const overlapBottom = Math.max(a.bottom, b.bottom);
   const overlapTop = Math.min(a.top, b.top);
   if (!(overlapTop > overlapBottom + 0.5)) {
+    // A drop strip sits on the wall below, so the ranges only meet. The strip
+    // still needs the joint for its whole height. The wall below does not.
+    if (wallSitsOn(thisWall, joiningWall, project)) {
+      return { min: 0, max: thisHeightScaled, valid: thisHeightScaled > 1e-6 };
+    }
     return { min: 0, max: 0, valid: false };
   }
   const min = Math.max(0, (overlapBottom - thisBaseMm) * scale);
@@ -912,6 +917,13 @@ export function createWallMesh(instance, wall) {
         (String(j.wall_2) === String(id) && String(j.wall_1) === String(otherWall.id))
       );
       if (!joint) return; // No joint, skip
+      // A joint with the strip above this wall must not stretch this tip.
+      // The strip carries that joint. Stretching here runs the lower wall
+      // through the corner.
+      if (
+        !rangesOverlapMm(wall, otherWall, instance.project)
+        && !wallSitsOn(wall, otherWall, instance.project)
+      ) return;
       // Get other wall coordinates
       const oSX = snap(otherWall.start_x * scale);
       const oSZ = snap(otherWall.start_y * scale);
@@ -1047,9 +1059,10 @@ export function createWallMesh(instance, wall) {
   // Check for butt_in joints at start and end
   // CRITICAL: We need to check ALL butt_in joints and shorten BOTH sides if needed
   // A wall can have multiple butt_in joints - one at start and one at end
-  const buttInJoints = instance.joints ? instance.joints.filter(j => 
+  const jointsWithHeightStandIns = withColinearHeightStandIns(instance.joints, instance.walls, instance.project);
+  const buttInJoints = jointsWithHeightStandIns.filter(j => 
     j.joining_method === 'butt_in' && (String(j.wall_1) === String(id) || String(j.wall_2) === String(id))
-  ) : [];
+  );
   // Track which sides need to be shortened
   let shouldShortenStart = false;
   let shouldShortenEnd = false;
@@ -1148,7 +1161,7 @@ export function createWallMesh(instance, wall) {
 
       // Split-host T: same tip may also be 45° to the colinear partner (e.g. 8709↔8715
       // 45° + 8709↔8716 butt-in). Do not pull the tip back — that reopens the corner gap.
-      const has45CutAtSameEnd = (instance.joints || []).some((j45) => {
+      const has45CutAtSameEnd = jointsWithHeightStandIns.some((j45) => {
         if (j45.joining_method !== '45_cut') return false;
         if (String(j45.wall_1) !== String(id) && String(j45.wall_2) !== String(id)) return false;
         const other45Id = String(j45.wall_1) === String(id) ? j45.wall_2 : j45.wall_1;
@@ -1364,7 +1377,7 @@ export function createWallMesh(instance, wall) {
   };
   // After extension, check for 45_cut joints at the extended endpoints
   // Use the intersection points that were already calculated during extension
-  const jointsFor45 = withColinearHeightStandIns(instance.joints, instance.walls, instance.project);
+  const jointsFor45 = jointsWithHeightStandIns;
   if (jointsFor45.length) {
     jointsFor45.forEach(j => {
       if (j.joining_method === '45_cut' && (String(j.wall_1) === String(id) || String(j.wall_2) === String(id))) {
@@ -1408,12 +1421,7 @@ export function createWallMesh(instance, wall) {
             thisWallBaseMm,
             wallHeight
           );
-          // A drop strip sits on the lower wall, so their ranges only touch.
-          // The joint is still real: miter this wall for its whole height.
-          if (!cutYBand.valid) {
-            if (!rangesTouchMm(wall, otherWall, instance.project)) return;
-            cutYBand = { min: 0, max: wallHeight, valid: true };
-          }
+          if (!cutYBand.valid) return;
           // Check if joint is at start endpoint (after extension)
           // Use the closer endpoint if within tolerance, or if significantly closer than the other
           if (isCloserToStart && startDist < startJointTolerance) {
@@ -1789,24 +1797,11 @@ export function createWallMesh(instance, wall) {
     ? (endMiterEdgeYs.length > 0 ? -endExtensionDist : 0)
     : endButtPushOut;
   const needsSteppedJoint = startMiterEdgeYs.length > 0 || endMiterEdgeYs.length > 0;
-  const startFaceAt = (inner) => {
-    if (startMiterXs && Number.isFinite(startMiterXs.xOuter) && Number.isFinite(startMiterXs.xInner)) {
-      return inner ? startMiterXs.xInner : startMiterXs.xOuter;
-    }
-    const w = startCutOnInner ? (inner ? 1 : 0) : (inner ? 0 : 1);
-    return w * wallThickness;
-  };
-  const endFaceAt = (inner) => {
-    if (endMiterXs && Number.isFinite(endMiterXs.xOuter) && Number.isFinite(endMiterXs.xInner)) {
-      return inner ? endMiterXs.xInner : endMiterXs.xOuter;
-    }
-    const w = endCutOnInner ? (inner ? 1 : 0) : (inner ? 0 : 1);
-    return finalWallLength - w * wallThickness;
-  };
-  // Outside the joint the wall stops at the back of the miter. The extended
-  // tip would otherwise run through the joining wall.
-  const startInsetX = Math.max(startFaceAt(false), startFaceAt(true), startOutOfBandShift);
-  const endInsetX = Math.min(endFaceAt(false), endFaceAt(true), finalWallLength + endOutOfBandShift);
+  // Outside the shared height, give back only the stretch from STEP 1.
+  // Pulling that part to the inner face of the miter opens a notch beside
+  // the colinear wall below the drop strip.
+  const startInsetX = startOutOfBandShift;
+  const endInsetX = finalWallLength + endOutOfBandShift;
   const faceX = (atStart, y, inner) => {
     const bandMin = atStart
       ? (hasStart45 ? startCutYMin : (startButtBand?.min ?? 0))
@@ -3348,8 +3343,9 @@ function addDockRailArc(instance, parent, x, rail, faceSign, material, railW, ra
 }
 
 function ceilingThicknessMmForRoom(room) {
-  // Same rule as the 3D ceiling shell: the plan thickness, otherwise 150mm.
-  const planned = Number(room?.ceiling_plan?.ceiling_thickness);
+  const defined = Number(room?.ceiling_thickness);
+  if (Number.isFinite(defined) && defined > 0) return defined;
+  const planned = Number(room?.ceiling_plan?.ceiling_thickness ?? room?.zone_ceiling_plan?.ceiling_thickness);
   return Number.isFinite(planned) && planned > 0 ? planned : 150;
 }
 

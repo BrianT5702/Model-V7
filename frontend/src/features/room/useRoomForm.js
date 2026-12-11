@@ -77,6 +77,13 @@ export default function useRoomForm({
   const [floorType, setFloorType] = useState(initialRoom?.floor_type || '');
   const [floorThickness, setFloorThickness] = useState(initialRoom?.floor_thickness || '');
   const [floorLayers, setFloorLayers] = useState(initialRoom?.floor_layers || 1);
+  const [ceilingThickness, setCeilingThickness] = useState(
+    initialRoom?.ceiling_thickness ?? initialRoom?.ceiling_plan?.ceiling_thickness ?? 150
+  );
+  const [ceilingInnerFaceMaterial, setCeilingInnerFaceMaterial] = useState(initialRoom?.inner_face_material || 'PPGI');
+  const [ceilingInnerFaceThickness, setCeilingInnerFaceThickness] = useState(initialRoom?.inner_face_thickness ?? 0.5);
+  const [ceilingOuterFaceMaterial, setCeilingOuterFaceMaterial] = useState(initialRoom?.outer_face_material || 'PPGI');
+  const [ceilingOuterFaceThickness, setCeilingOuterFaceThickness] = useState(initialRoom?.outer_face_thickness ?? 0.5);
   const [temperature, setTemperature] = useState(formatRoomTemperatureForInput(initialRoom));
   const [roomHeight, setRoomHeight] = useState(formatRoomHeightForInput(initialRoom));
   const normaliseStoreyId = (value) => {
@@ -126,6 +133,13 @@ export default function useRoomForm({
       setFloorType(initialRoom.floor_type);
       setFloorThickness(initialRoom.floor_thickness);
       setFloorLayers(initialRoom.floor_layers || 1);
+      setCeilingThickness(
+        initialRoom.ceiling_thickness ?? initialRoom.ceiling_plan?.ceiling_thickness ?? 150
+      );
+      setCeilingInnerFaceMaterial(initialRoom.inner_face_material || 'PPGI');
+      setCeilingInnerFaceThickness(initialRoom.inner_face_thickness ?? 0.5);
+      setCeilingOuterFaceMaterial(initialRoom.outer_face_material || 'PPGI');
+      setCeilingOuterFaceThickness(initialRoom.outer_face_thickness ?? 0.5);
       setRemarks(initialRoom.remarks);
       setTemperature(formatRoomTemperatureForInput(initialRoom));
       setRoomHeight(formatRoomHeightForInput(initialRoom));
@@ -146,6 +160,11 @@ export default function useRoomForm({
       setFloorType('');
       setFloorThickness('');
       setFloorLayers(1);
+      setCeilingThickness(150);
+      setCeilingInnerFaceMaterial('PPGI');
+      setCeilingInnerFaceThickness(0.5);
+      setCeilingOuterFaceMaterial('PPGI');
+      setCeilingOuterFaceThickness(0.5);
       setRemarks('');
       setTemperature('');
       setRoomHeight('');
@@ -209,6 +228,26 @@ export default function useRoomForm({
     if (floorThickness === '' || floorThickness === null || floorThickness === undefined) {
       errors.floorThickness = 'Floor thickness is required';
     }
+    const parsedCeilingThickness = parseFloat(ceilingThickness);
+    if (!Number.isFinite(parsedCeilingThickness) || parsedCeilingThickness <= 0) {
+      errors.ceilingThickness = 'Ceiling thickness is required';
+    } else if (parsedCeilingThickness < 50 || parsedCeilingThickness > 500) {
+      errors.ceilingThickness = 'Use a thickness between 50 and 500 mm';
+    }
+    const parsedInnerSheet = parseFloat(ceilingInnerFaceThickness);
+    const parsedOuterSheet = parseFloat(ceilingOuterFaceThickness);
+    if (!ceilingInnerFaceMaterial) {
+      errors.ceilingInnerFaceMaterial = 'Inner face material is required';
+    }
+    if (!Number.isFinite(parsedInnerSheet) || parsedInnerSheet < 0.3 || parsedInnerSheet > 2) {
+      errors.ceilingInnerFaceThickness = 'Use a sheet thickness between 0.3 and 2 mm';
+    }
+    if (!ceilingOuterFaceMaterial) {
+      errors.ceilingOuterFaceMaterial = 'Outer face material is required';
+    }
+    if (!Number.isFinite(parsedOuterSheet) || parsedOuterSheet < 0.3 || parsedOuterSheet > 2) {
+      errors.ceilingOuterFaceThickness = 'Use a sheet thickness between 0.3 and 2 mm';
+    }
     const parsedTemperature = parseRoomTemperatureInput(temperature);
     if (!parsedTemperature.ok) {
       errors.temperature = parsedTemperature.error;
@@ -241,7 +280,21 @@ export default function useRoomForm({
 
     return roomName.trim() && 
            floorType && 
-           (floorThickness !== '' && floorThickness !== null && floorThickness !== undefined) && 
+           (floorThickness !== '' && floorThickness !== null && floorThickness !== undefined) &&
+           (() => {
+             const parsed = parseFloat(ceilingThickness);
+             return Number.isFinite(parsed) && parsed >= 50 && parsed <= 500;
+           })() &&
+           ceilingInnerFaceMaterial &&
+           (() => {
+             const parsed = parseFloat(ceilingInnerFaceThickness);
+             return Number.isFinite(parsed) && parsed >= 0.3 && parsed <= 2;
+           })() &&
+           ceilingOuterFaceMaterial &&
+           (() => {
+             const parsed = parseFloat(ceilingOuterFaceThickness);
+             return Number.isFinite(parsed) && parsed >= 0.3 && parsed <= 2;
+           })() && 
            parseRoomTemperatureInput(temperature).ok && 
            parseRoomHeightInput(roomHeight).ok && 
            normalizedPoints.length >= 3;
@@ -271,6 +324,11 @@ export default function useRoomForm({
       floor_type: floorType,
       floor_thickness: floorThickness,
       floor_layers: floorLayers || 1,
+      ceiling_thickness: parseFloat(ceilingThickness),
+      inner_face_material: ceilingInnerFaceMaterial,
+      inner_face_thickness: parseFloat(ceilingInnerFaceThickness),
+      outer_face_material: ceilingOuterFaceMaterial,
+      outer_face_thickness: parseFloat(ceilingOuterFaceThickness),
       temperature: parsedTemperature.temperature,
       temperature_min: parsedTemperature.temperature_min,
       temperature_max: parsedTemperature.temperature_max,
@@ -315,6 +373,16 @@ export default function useRoomForm({
     floorLayers,
     setFloorLayers,
     setFloorThickness,
+    ceilingThickness,
+    setCeilingThickness,
+    ceilingInnerFaceMaterial,
+    setCeilingInnerFaceMaterial,
+    ceilingInnerFaceThickness,
+    setCeilingInnerFaceThickness,
+    ceilingOuterFaceMaterial,
+    setCeilingOuterFaceMaterial,
+    ceilingOuterFaceThickness,
+    setCeilingOuterFaceThickness,
     temperature,
     setTemperature,
     roomHeight,

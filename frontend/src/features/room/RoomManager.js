@@ -18,6 +18,8 @@ function inputClass(hasError) {
     return `room-form-control${hasError ? ' room-form-control-error' : ''}`;
 }
 
+const CEILING_FACE_MATERIALS = ['PPGI', 'S/Steel', 'Aluminium', 'PVC'];
+
 const RoomManager = ({
     projectId,
     walls,
@@ -306,6 +308,93 @@ const RoomManager = ({
                                 className={inputClass(!!form.validationErrors.floorLayers)}
                             />
                         </Field>
+                    </div>
+                </div>
+
+                <div className="room-form-card">
+                    <h3 className="room-form-card-title">Ceiling</h3>
+                    <Field
+                        label="Thickness (mm)"
+                        hint="Panel thickness, face material, and sheet thickness are used when this room's ceiling is generated."
+                        error={form.validationErrors.ceilingThickness}
+                    >
+                        <input
+                            type="number"
+                            min="50"
+                            max="500"
+                            step="10"
+                            value={form.ceilingThickness}
+                            onChange={(e) => {
+                                form.setCeilingThickness(e.target.value);
+                                form.clearValidationError('ceilingThickness');
+                            }}
+                            placeholder="150"
+                            className={inputClass(!!form.validationErrors.ceilingThickness)}
+                        />
+                    </Field>
+                    <div className="room-form-row mt-3">
+                        <div className="space-y-2">
+                            <p className="room-form-label">Inner face</p>
+                            <Field label="Material" error={form.validationErrors.ceilingInnerFaceMaterial}>
+                                <select
+                                    value={form.ceilingInnerFaceMaterial}
+                                    onChange={(e) => {
+                                        form.setCeilingInnerFaceMaterial(e.target.value);
+                                        form.clearValidationError('ceilingInnerFaceMaterial');
+                                    }}
+                                    className={inputClass(!!form.validationErrors.ceilingInnerFaceMaterial)}
+                                >
+                                    {CEILING_FACE_MATERIALS.map((material) => (
+                                        <option key={material} value={material}>{material}</option>
+                                    ))}
+                                </select>
+                            </Field>
+                            <Field label="Sheet thickness (mm)" error={form.validationErrors.ceilingInnerFaceThickness}>
+                                <input
+                                    type="number"
+                                    min="0.3"
+                                    max="2"
+                                    step="0.1"
+                                    value={form.ceilingInnerFaceThickness}
+                                    onChange={(e) => {
+                                        form.setCeilingInnerFaceThickness(e.target.value);
+                                        form.clearValidationError('ceilingInnerFaceThickness');
+                                    }}
+                                    className={inputClass(!!form.validationErrors.ceilingInnerFaceThickness)}
+                                />
+                            </Field>
+                        </div>
+                        <div className="space-y-2">
+                            <p className="room-form-label">Outer face</p>
+                            <Field label="Material" error={form.validationErrors.ceilingOuterFaceMaterial}>
+                                <select
+                                    value={form.ceilingOuterFaceMaterial}
+                                    onChange={(e) => {
+                                        form.setCeilingOuterFaceMaterial(e.target.value);
+                                        form.clearValidationError('ceilingOuterFaceMaterial');
+                                    }}
+                                    className={inputClass(!!form.validationErrors.ceilingOuterFaceMaterial)}
+                                >
+                                    {CEILING_FACE_MATERIALS.map((material) => (
+                                        <option key={material} value={material}>{material}</option>
+                                    ))}
+                                </select>
+                            </Field>
+                            <Field label="Sheet thickness (mm)" error={form.validationErrors.ceilingOuterFaceThickness}>
+                                <input
+                                    type="number"
+                                    min="0.3"
+                                    max="2"
+                                    step="0.1"
+                                    value={form.ceilingOuterFaceThickness}
+                                    onChange={(e) => {
+                                        form.setCeilingOuterFaceThickness(e.target.value);
+                                        form.clearValidationError('ceilingOuterFaceThickness');
+                                    }}
+                                    className={inputClass(!!form.validationErrors.ceilingOuterFaceThickness)}
+                                />
+                            </Field>
+                        </div>
                     </div>
                 </div>
 

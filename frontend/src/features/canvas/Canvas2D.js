@@ -45,13 +45,15 @@ import {
   centerlineForSide,
 } from './drawing';
 import InteractiveRoomLabel from './InteractiveRoomLabel';
-import InteractivePlanAnnotation from './InteractivePlanAnnotation';
+import InteractivePlanAnnotation, { PlanXMarkGraphic } from './InteractivePlanAnnotation';
 import { isCoarsePointerDevice, bindPlanCanvasMobileTouch, measurePlanCanvasBox } from '../../utils/pointerUtils';
 import PlanCanvasZoomControls from './PlanCanvasZoomControls';
 import { drawPlanAnnotationArrows, isPointNearPlanAnnotation } from './drawPlanAnnotations';
 import {
     buildPlanNoteFromPlacement,
+    buildPlanXMarkFromPlacement,
     getPlanNotePlacementRect,
+    PLAN_XMARK_KIND,
 } from './planAnnotationUtils';
 import { adjustPlanStrokeColor, getPlanCanvasBackground, getPlanWallHighlightColor } from './planCanvasTheme';
 import { collectWallFaceLegend } from './wallPlanColors';
@@ -122,6 +124,7 @@ const Canvas2D = ({
     canAnnotate = false,
     planAnnotateMode = false,
     planNoteAddMode = false,
+    planSymbolKind = 'note',
     onPlanNoteAddModeChange = () => {},
     planAnnotations = [],
     selectedPlanAnnotationId = null,
@@ -316,6 +319,8 @@ const Canvas2D = ({
     const [placementPreviewTick, setPlacementPreviewTick] = useState(0);
     const suppressNextPlanNoteClickRef = useRef(false);
     const planNotePlacementRef = useRef(null);
+    const planSymbolKindRef = useRef(planSymbolKind);
+    planSymbolKindRef.current = planSymbolKind;
     const getPointerModelPosRef = useRef(() => ({ x: 0, y: 0 }));
 
     useEffect(() => {
@@ -333,15 +338,17 @@ const Canvas2D = ({
     }, []);
 
     const finalizePlanNotePlacement = useCallback((placement) => {
-        const box = buildPlanNoteFromPlacement(
-            { x: placement.startX, y: placement.startY },
-            { x: placement.currentX, y: placement.currentY },
-            scaleFactor.current,
-        );
+        const start = { x: placement.startX, y: placement.startY };
+        const end = { x: placement.currentX, y: placement.currentY };
+        const box = placement.kind === PLAN_XMARK_KIND
+            ? buildPlanXMarkFromPlacement(start, end, scaleFactor.current)
+            : buildPlanNoteFromPlacement(start, end, scaleFactor.current);
         const created = onCreatePlanAnnotation(box);
         if (created?.id) {
             onSelectPlanAnnotation(created.id);
-            setAutoEditPlanAnnotationId(created.id);
+            if (placement.kind !== PLAN_XMARK_KIND) {
+                setAutoEditPlanAnnotationId(created.id);
+            }
         }
         suppressNextPlanNoteClickRef.current = true;
         planNotePlacementRef.current = null;
@@ -350,7 +357,13 @@ const Canvas2D = ({
     }, [onCreatePlanAnnotation, onSelectPlanAnnotation, onPlanNoteAddModeChange]);
 
     const startPlanNotePlacement = useCallback((x, y) => {
-        planNotePlacementRef.current = { startX: x, startY: y, currentX: x, currentY: y };
+        planNotePlacementRef.current = {
+            startX: x,
+            startY: y,
+            currentX: x,
+            currentY: y,
+            kind: planSymbolKindRef.current,
+        };
         setIsPlacingPlanNote(true);
         setPlacementPreviewTick((tick) => tick + 1);
     }, []);
@@ -4005,16 +4018,21 @@ const Canvas2D = ({
                                         if (!previewRect) {
                                             return null;
                                         }
+                                        const placingXMark = planNotePlacementRef.current?.kind === PLAN_XMARK_KIND;
                                         return (
                                             <div
-                                                className="absolute pointer-events-none z-[40] rounded-lg border-2 border-dashed border-blue-500 bg-blue-500/10"
+                                                className={placingXMark
+                                                    ? `absolute pointer-events-none z-[40] ${resolvedTheme === 'dark' ? 'text-gray-100' : 'text-gray-900'}`
+                                                    : 'absolute pointer-events-none z-[40] rounded-lg border-2 border-dashed border-blue-500 bg-blue-500/10'}
                                                 style={{
                                                     left: `${previewRect.left}px`,
                                                     top: `${previewRect.top}px`,
                                                     width: `${previewRect.width}px`,
                                                     height: `${previewRect.height}px`,
                                                 }}
-                                            />
+                                            >
+                                                {placingXMark && <PlanXMarkGraphic />}
+                                            </div>
                                         );
                                     })()}
                                     
@@ -4036,6 +4054,7 @@ const Canvas2D = ({
                                             selectedRoomPoints={selectedRoomPoints}
                                             canvasWidth={canvasSize.width}
                                             canvasHeight={canvasSize.height}
+                                            walls={allWalls || walls}
                                         />
                                     ))}
 

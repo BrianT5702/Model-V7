@@ -1,13 +1,57 @@
 import THREE from './threeInstance';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { calculatePolygonVisualCenter } from './utils';
-import { buildRoomLabelLines } from '../room/roomLabelUtils';
+import { buildRoomLabelLines, buildRoomSpecMark } from '../room/roomLabelUtils';
 
 const LABEL_FLOAT_MM = 2400;
 const LABEL_SHOW_MIN_MM = 1200;
 const LABEL_SHOW_MAX_MM = 42000;
 const STOREY_SAME_FLOOR_TOLERANCE_MM = 2800;
 const OCCLUSION_MARGIN_MM = 150;
+
+function createSpecMarkElement(spec) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 120');
+  svg.setAttribute('width', '28');
+  svg.setAttribute('height', '34');
+  svg.style.display = 'block';
+  svg.style.margin = '2px auto 0';
+  svg.style.overflow = 'visible';
+  const color = 'rgba(255,255,255,0.92)';
+  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  shape.setAttribute('points', '50,6 94,42 94,78 50,114 6,78 6,42');
+  shape.setAttribute('fill', 'rgba(15,23,42,0.88)');
+  shape.setAttribute('stroke', color);
+  shape.setAttribute('stroke-width', '1.6');
+  svg.appendChild(shape);
+  [['6', '42', '94', '42'], ['6', '78', '94', '78']].forEach(([x1, y1, x2, y2]) => {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1);
+    line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2);
+    line.setAttribute('y2', y2);
+    line.setAttribute('stroke', color);
+    line.setAttribute('stroke-width', '1.6');
+    svg.appendChild(line);
+  });
+  [
+    [spec.ceiling, '26'],
+    [spec.wall, '60'],
+    [spec.floor, '94'],
+  ].forEach(([text, y]) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    node.setAttribute('x', '50');
+    node.setAttribute('y', y);
+    node.setAttribute('text-anchor', 'middle');
+    node.setAttribute('dominant-baseline', 'middle');
+    node.setAttribute('fill', color);
+    node.setAttribute('font-size', String(text).length > 5 ? '13' : '16');
+    node.setAttribute('font-family', 'Arial, sans-serif');
+    node.textContent = text;
+    svg.appendChild(node);
+  });
+  return svg;
+}
 
 function viewCrossesWall(px, pz, lx, lz, vx, vz, vLen2, wall) {
   const { ax, az, bx, bz, half } = wall;
@@ -116,6 +160,10 @@ export default class TourRoomLabelManager {
         meta.textContent = lines.slice(1).join(' · ');
         element.appendChild(meta);
       }
+
+      element.appendChild(createSpecMarkElement(
+        buildRoomSpecMark(room, this.instance.walls || this.instance.project?.walls || [])
+      ));
 
       const label = new CSS2DObject(element);
       label.position.set(position.x, floatY, position.z);

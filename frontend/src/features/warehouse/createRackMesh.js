@@ -129,14 +129,17 @@ export function createWarehouseRackGroup(THREE, rack, {
         });
         for (let level = 1; level <= levels; level += 1) {
             const y = customShelfY(level, levels, height, beam, scale);
+            const armH = beam * 0.7;
             uprightXs.forEach((x) => {
-                addBox(THREE, group, yellow, post * 2.2, beam * 0.7, arm, x, y, arm / 2);
-                addBox(THREE, group, yellow, post * 2.2, beam * 0.7, arm, x, y, -arm / 2);
+                addBox(THREE, group, yellow, post * 2.2, armH, arm, x, y, arm / 2);
+                addBox(THREE, group, yellow, post * 2.2, armH, arm, x, y, -arm / 2);
             });
             if (depth / 2 > arm + 20 * scale) {
                 const stick = depth / 2 - arm;
-                addBox(THREE, group, pieceMat, length * 0.92, beam, stick, 0, y, arm + stick / 2);
-                addBox(THREE, group, pieceMat, length * 0.92, beam, stick, 0, y, -(arm + stick / 2));
+                const plankH = Math.max(beam * 0.35, 8 * scale);
+                const plankY = y + armH / 2 + plankH / 2;
+                addBox(THREE, group, pieceMat, length * 0.92, plankH, stick, 0, plankY, arm + stick / 2);
+                addBox(THREE, group, pieceMat, length * 0.92, plankH, stick, 0, plankY, -(arm + stick / 2));
             }
         }
     } else {

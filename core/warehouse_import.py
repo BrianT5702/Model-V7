@@ -18,7 +18,7 @@ SKIP_NAMES = {
 
 
 def parse_stock_file(filename, data):
-    """Return [{name, quantity, unit, group_name}] from an uploaded list."""
+    """Return [{name, quantity, unit, group_name, length_mm}] from an uploaded list."""
     name = (filename or '').lower()
     if name.endswith('.pdf'):
         rows = _pdf_rows(data)
@@ -33,6 +33,13 @@ def parse_stock_file(filename, data):
     items = rows_to_items(rows)
     if not items:
         raise ValueError('No item names and quantities were found in that file.')
+    for item in items:
+        if item.get('group_name'):
+            continue
+        if 'china' in name:
+            item['group_name'] = 'China'
+        elif 'local' in name:
+            item['group_name'] = 'Local'
     return items
 
 
@@ -201,6 +208,10 @@ def _header_map(cells):
             indexes['group'] = index
         elif 'length' not in indexes and _is_length_label(label):
             indexes['length'] = index
+        elif 'source' not in indexes and label in ('source', 'origin', 'from'):
+            indexes['source'] = index
+        elif 'status' not in indexes and 'status' in label:
+            indexes['status'] = index
     if 'name' not in indexes and 'code' in indexes:
         indexes['name'] = indexes['code']
     if 'name' in indexes and 'qty' in indexes:
@@ -238,16 +249,45 @@ def _banner_group(cells):
     return ' · '.join(parts)
 
 
+def _length_from_text(text):
+    """Bar length, not the thickness. Thickness is the small mm number in the same description."""
+    mm_values = [float(value) for value in re.findall(r'(\d+(?:\.\d+)?)\s*mm\b', str(text or ''), re.I)]
+    long_mm = [value for value in mm_values if value >= 500]
+    if long_mm:
+        return max(long_mm)
+    feet = re.search(r'(\d+(?:\.\d+)?)\s*ft\b', str(text or ''), re.I)
+    if feet:
+        return float(feet.group(1)) * 304.8
+    return 0
+
+
+def _origin_label(value):
+    text = str(value or '').strip().lower()
+    if text.startswith('china'):
+        return 'China'
+    if text.startswith('local'):
+        return 'Local'
+    return ''
+
+
 def _item_from_header(cells, header):
+    status = _cell(cells, header.get('status'))
+    if status and 'rack' not in status.lower():
+        return None
     name = _cell(cells, header.get('name'))
+    code = _cell(cells, header.get('code'))
     quantity = _number(_cell(cells, header.get('qty')))
+    if code and code.lower() not in name.lower():
+        name = f'{code} · {name}'.strip(' ·')
     if not _usable_name(name) or quantity is None or quantity < 0:
         return None
     unit = _cell(cells, header.get('unit')) or 'pcs'
-    group_name = _cell(cells, header.get('group'))
+    group_name = _origin_label(_cell(cells, header.get('source'))) or _cell(cells, header.get('group'))
     if not re.fullmatch(r'[A-Za-z.]{1,12}', unit):
         unit = 'pcs'
     length = _number(_cell(cells, header.get('length'))) if header.get('length') is not None else 0
+    if not length:
+        length = _length_from_text(name)
     return {
         'name': name[:160],
         'quantity': quantity,
@@ -320,7 +360,12 @@ def _merge(items):
     merged = []
     index_by_key = {}
     for item in items:
-        key = (item['name'].lower(), item['unit'].lower(), item.get('group_name') or '')
+        key = (
+            item['name'].lower(),
+            item['unit'].lower(),
+            item.get('group_name') or '',
+            round(item.get('length_mm') or 0),
+        )
         if key in index_by_key:
             merged[index_by_key[key]]['quantity'] += item['quantity']
             continue
