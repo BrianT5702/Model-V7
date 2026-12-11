@@ -16,6 +16,7 @@ import { normalizeWallCoordinates, clearDimensionPlacementMemory, seatTipToTipOp
 import { doPolygonsOverlap } from '../canvas/utils';
 import useProjectHistory from './useProjectHistory';
 import { captureProjectSnapshot, restoreProjectSnapshot } from './projectHistorySync';
+import { PLAN_XMARK_TEXT } from '../canvas/planAnnotationUtils';
 
 export default function useProjectDetails(projectId, { canEdit = true } = {}) {
   // State
@@ -3931,6 +3932,7 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
     }
 
     const tempId = `temp-${Date.now()}`;
+    const isXMark = placement.kind === 'xmark';
     const optimistic = {
       id: tempId,
       clientKey: tempId,
@@ -3940,8 +3942,8 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
       position_y: placement.position_y,
       box_width_mm: placement.box_width_mm ?? null,
       box_height_mm: placement.box_height_mm ?? null,
-      kind: placement.kind === 'xmark' ? 'xmark' : 'note',
-      text: '',
+      kind: isXMark ? 'xmark' : 'note',
+      text: isXMark ? PLAN_XMARK_TEXT : '',
       arrow_target_x: null,
       arrow_target_y: null,
     };
@@ -3953,8 +3955,8 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
       storey: activeStoreyId,
       position_x: placement.position_x,
       position_y: placement.position_y,
-      kind: placement.kind === 'xmark' ? 'xmark' : 'note',
-      text: '',
+      kind: isXMark ? 'xmark' : 'note',
+      text: isXMark ? PLAN_XMARK_TEXT : '',
     };
     const fullPayload = {
       ...basePayload,
@@ -3975,9 +3977,15 @@ export default function useProjectDetails(projectId, { canEdit = true } = {}) {
 
       const pending = pendingAnnotationUpdatesRef.current.get(tempId);
       pendingAnnotationUpdatesRef.current.delete(tempId);
-      const merged = pending
-        ? { ...response.data, ...pending, clientKey: tempId }
-        : { ...response.data, clientKey: tempId };
+      const savedAsXMark = isXMark
+        || response.data?.kind === 'xmark'
+        || response.data?.text === PLAN_XMARK_TEXT;
+      const merged = {
+        ...(pending ? { ...response.data, ...pending } : response.data),
+        kind: savedAsXMark ? 'xmark' : (response.data?.kind || 'note'),
+        text: savedAsXMark ? PLAN_XMARK_TEXT : (pending?.text ?? response.data?.text ?? ''),
+        clientKey: tempId,
+      };
 
       setPlanAnnotations((prev) => prev.map((annotation) => (
         annotation.id === tempId ? merged : annotation

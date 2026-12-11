@@ -24,6 +24,7 @@ import {
     fetchPlanAnnotationsForPdf,
     xMarksForStorey,
 } from './pdfVectorWallPlan';
+import { isPlanXMark } from '../canvas/planAnnotationUtils';
 import { downloadProjectExcel } from './exportProjectExcel';
 import {
     calculateProjectWallPanels,
@@ -2439,7 +2440,7 @@ const InstallationTimeEstimator = ({
                         fitToPage,
                         false,
                         null,
-                        (planAnnotationsForPdf || []).filter((mark) => mark?.kind === 'xmark')
+                        (planAnnotationsForPdf || []).filter((mark) => isPlanXMark(mark))
                     );
                 }
             }

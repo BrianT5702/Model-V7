@@ -1091,7 +1091,9 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                     }
 
                     if (planType === 'wall') {
-                        const marks = (filteredPlanAnnotations || []).filter((item) => item?.kind === 'xmark');
+                        const marks = (filteredPlanAnnotations || []).filter((item) => (
+                            item?.kind === 'xmark' || item?.text === '[[xmark]]'
+                        ));
                         if (marks.length > 0) {
                             const scaleFactor = parseFloat(canvas.getAttribute('data-scale-factor') || '1');
                             const offsetX = parseFloat(canvas.getAttribute('data-offset-x') || '0');
@@ -3248,7 +3250,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                     On plan ({projectDetails.filteredPlanAnnotations.length}):
                                                 </span>
                                                 {projectDetails.filteredPlanAnnotations.map((annotation) => {
-                                                    const label = annotation.kind === 'xmark'
+                                                    const label = annotation.kind === 'xmark' || annotation.text === '[[xmark]]'
                                                         ? 'X mark'
                                                         : ((annotation.text || '').trim() || 'Untitled note');
                                                     const isActive = selectedPlanAnnotationId === annotation.id;

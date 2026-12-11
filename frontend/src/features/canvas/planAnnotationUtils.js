@@ -3,11 +3,13 @@ export const PLAN_NOTE_DEFAULT_SCREEN_HEIGHT = 120;
 export const PLAN_NOTE_MIN_SCREEN_SIZE = 48;
 export const PLAN_NOTE_PLACEMENT_DRAG_THRESHOLD_PX = 5;
 export const PLAN_XMARK_KIND = 'xmark';
+// Stored in the existing note text field so a server that only knows plan notes still keeps the mark.
+export const PLAN_XMARK_TEXT = '[[xmark]]';
 export const PLAN_XMARK_DEFAULT_SCREEN_SIZE = 64;
 export const PLAN_XMARK_FALLBACK_MM = 400;
 
 export function isPlanXMark(annotation) {
-    return annotation?.kind === PLAN_XMARK_KIND;
+    return annotation?.kind === PLAN_XMARK_KIND || annotation?.text === PLAN_XMARK_TEXT;
 }
 
 export function getDefaultPlanNoteBoxSizeMm(scaleFactor) {

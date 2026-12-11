@@ -22,6 +22,7 @@ import { buildPerWallColorMap } from '../canvas/wallPlanColors';
 import { lineLiesOnSide1 } from '../canvas/wallFaceSides';
 import { buildDoorSchedule, doorMarkColor, isDoubleConfiguration } from '../door/doorSchedule';
 import { withPlanCanvasLightTheme } from '../canvas/planCanvasTheme';
+import { isPlanXMark } from '../canvas/planAnnotationUtils';
 import { fitPdfRoomLabelText } from './pdfRoomLabelFit';
 import { buildRoomSpecMark } from '../room/roomLabelUtils';
 import { drawRoomSpecMarkPdf } from '../room/RoomSpecMark';
@@ -448,7 +449,7 @@ export function drawVectorWallPlan(
                     });
 
                     (planMarks || []).forEach((mark) => {
-                        if (mark?.kind !== 'xmark') {
+                        if (!isPlanXMark(mark)) {
                             return;
                         }
                         const markX = Number(mark.position_x) || 0;
@@ -1901,7 +1902,7 @@ export function drawVectorWallPlan(
                     });
                     
                     (planMarks || []).forEach((mark) => {
-                        if (mark?.kind !== 'xmark') {
+                        if (!isPlanXMark(mark)) {
                             return;
                         }
                         const markW = Number(mark.box_width_mm) > 0 ? Number(mark.box_width_mm) : 400;
@@ -2096,7 +2097,7 @@ export async function fetchPlanAnnotationsForPdf(api, projectId) {
 
 export function xMarksForStorey(annotations, matchesActiveStorey) {
     return (annotations || []).filter((mark) => (
-        mark?.kind === 'xmark' && matchesActiveStorey(mark.storey ?? mark.storey_id)
+        isPlanXMark(mark) && matchesActiveStorey(mark.storey ?? mark.storey_id)
     ));
 }
 
@@ -2222,7 +2223,7 @@ export async function buildWallPlanPreviewPdfBlob({
             fitToPage,
             false,
             null,
-            (planAnnotations || []).filter((mark) => mark?.kind === 'xmark')
+            (planAnnotations || []).filter((mark) => isPlanXMark(mark))
         );
         anyPage = true;
     }
