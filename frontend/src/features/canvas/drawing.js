@@ -6264,7 +6264,8 @@ export function drawWalls({
             line1Color = placed.line1Color;
             line2Color = placed.line2Color;
         }
-        drawWallLinePair(context, [line1, line2], scaleFactor, offsetX, offsetY, line1Color, [], line2Color, highlightLineWidth);
+        const existingDash = wall.is_existing ? [10, 6] : [];
+        drawWallLinePair(context, [line1, line2], scaleFactor, offsetX, offsetY, line1Color, existingDash, line2Color, highlightLineWidth);
         drawWallCaps(context, wall, joints, center, intersections, SNAP_THRESHOLD, currentScaleFactor, offsetX, offsetY, scaleFactor);
         if (wall.application_type === "partition") {
             drawPartitionSlashes(context, line1, line2, scaleFactor, offsetX, offsetY);

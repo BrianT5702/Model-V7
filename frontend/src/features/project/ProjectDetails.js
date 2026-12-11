@@ -4252,6 +4252,16 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                     <option value="partition">Partition</option>
                                                 </select>
                                             </label>
+                                            <label className="col-span-2 sm:col-span-4 flex items-center gap-2 pt-1">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={!!editedWall?.is_existing}
+                                                    onChange={(e) => setEditedWall({ ...editedWall, is_existing: e.target.checked })}
+                                                    className="h-3.5 w-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                                />
+                                                <span className="form-label !mb-0">Existing wall</span>
+                                                <span className="text-[10px] text-gray-500 dark:text-gray-400">Dashed line on the 2D plan</span>
+                                            </label>
                                         </div>
                                         {projectDetails.selectedWallsForEdit.length > 1 && (
                                             <p className="mt-1 text-[10px] text-gray-500">
@@ -4661,6 +4671,7 @@ const ProjectDetails = ({ shareProjectId = null, onShareBack = null, shareBackLa
                                                         height: editedWall?.height,
                                                         thickness: editedWall?.thickness,
                                                         application_type: editedWall?.application_type,
+                                                        is_existing: !!editedWall?.is_existing,
                                                         inner_face_material: editedWall?.inner_face_material,
                                                         inner_face_thickness: editedWall?.inner_face_thickness,
                                                         outer_face_material: editedWall?.outer_face_material,

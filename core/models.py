@@ -432,6 +432,10 @@ class Wall(models.Model):
         default='wall',
         help_text="Specify whether this is a wall or a partition."
     )
+    is_existing = models.BooleanField(
+        default=False,
+        help_text="Existing wall. Drawn as a dashed line on the 2D plan."
+    )
     is_default = models.BooleanField(default=True, help_text="True if the wall is a default boundary wall")
     tip_to_tip = models.BooleanField(
         default=False,

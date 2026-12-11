@@ -77,6 +77,7 @@ class WallSerializer(serializers.ModelSerializer):
             'id', 'project', 'storey',
             'start_x', 'start_y', 'end_x', 'end_y',
             'height', 'thickness', 'base_elevation_mm', 'base_elevation_manual', 'application_type',
+            'is_existing',
             'inner_face_material', 'inner_face_thickness',
             'outer_face_material', 'outer_face_thickness',
             'is_default', 'tip_to_tip', 'tip_length', 'has_concrete_base', 'concrete_base_height',

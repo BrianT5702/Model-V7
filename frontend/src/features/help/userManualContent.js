@@ -340,6 +340,7 @@ export const MANUAL_SECTIONS = [
             ] },
             { type: 'table', headers: ['Option', 'What it does'], rows: [
                 ['Wall Type', 'Wall or Partition'],
+                ['Existing wall', 'Tick this on a drawn wall. The 2D plan draws it as a dashed line'],
                 ['Auto-split walls at intersections', 'Cuts existing walls where the new wall crosses them'],
                 ['Face Finishes', 'Inner and outer material (PPGI, S/Steel, PVC) and sheet thickness'],
             ] },

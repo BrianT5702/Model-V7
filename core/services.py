@@ -441,6 +441,7 @@ class WallService:
                 height=wall.height,
                 thickness=wall.thickness,
                 application_type=wall.application_type,
+                is_existing=wall.is_existing,
                 # Face finishes
                 inner_face_material=wall.inner_face_material,
                 inner_face_thickness=wall.inner_face_thickness,
@@ -485,6 +486,7 @@ class WallService:
                 height=wall.height,
                 thickness=wall.thickness,
                 application_type=wall.application_type,
+                is_existing=wall.is_existing,
                 # Face finishes
                 inner_face_material=wall.inner_face_material,
                 inner_face_thickness=wall.inner_face_thickness,

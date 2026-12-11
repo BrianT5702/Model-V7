@@ -1348,7 +1348,8 @@ export function drawVectorWallPlan(
                                 : [0, 0, 0];
                             doc.setDrawColor(safeWallColor[0], safeWallColor[1], safeWallColor[2]);
                             doc.setLineWidth(0.15);
-                            doc.setLineDashPattern([]); // Solid line for outer face
+                            const existingDash = wall.is_existing ? [8 * scale, 4 * scale] : [];
+                            doc.setLineDashPattern(existingDash);
                             doc.line(transformX(line1[0].x), transformY(line1[0].y), transformX(line1[1].x), transformY(line1[1].y));
                             
                             // Inner face (line2) - dashed line
@@ -1495,7 +1496,7 @@ export function drawVectorWallPlan(
                             const safeWallColor = wallColorRgb && wallColorRgb.length === 3 
                                 ? wallColorRgb 
                                 : [0, 0, 0];
-                            drawBrokenLine(line1[0], line1[1], safeWallColor, false);
+                            drawBrokenLine(line1[0], line1[1], safeWallColor, !!wall.is_existing);
                             
                             // Draw broken inner face (line2) - need to recalculate for line2
                             const drawBrokenLine2 = (lineStart, lineEnd, color, isDashed) => {

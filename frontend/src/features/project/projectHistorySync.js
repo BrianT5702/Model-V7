@@ -1,7 +1,7 @@
 const WALL_COMPARE_KEYS = [
   'start_x', 'start_y', 'end_x', 'end_y',
   'height', 'thickness', 'base_elevation_mm', 'base_elevation_manual',
-  'application_type', 'inner_face_material', 'inner_face_thickness',
+  'application_type', 'is_existing', 'inner_face_material', 'inner_face_thickness',
   'outer_face_material', 'outer_face_thickness', 'is_default',
   'has_concrete_base', 'concrete_base_height', 'fill_gap_mode',
   'gap_fill_height', 'gap_base_position', 'ceiling_joint_type',
